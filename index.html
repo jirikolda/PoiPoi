@@ -1,4 +1,14 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PoiPoi">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b2745">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>PoiPoi</title>
 <meta name="claude:search" content="PoiPoi is a retro virtual pet game in the style of a Tamagotchi, in Czech. You feed a small pixel-art chicken, play with it and clean up after it on a green LCD screen inside a yellow egg-shaped handheld. Made for phones, saves automatically and keeps running while you are away. Also called a Tamagotchi clone or digital pet.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -195,8 +205,12 @@
   @media (prefers-reduced-motion: reduce) {
     .meter.low .segs { animation: none; opacity: 0.6; }
   }
+  [hidden] { display: none !important; }
+  body { margin: 0; }
 </style>
 
+</head>
+<body>
 <main class="egg">
   <h1 class="brand">PoiPoi</h1>
 
@@ -720,5 +734,5 @@
   frame();
 })();
 </script>
-
-</body></html>
+</body>
+</html>

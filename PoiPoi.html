@@ -1,0 +1,724 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>PoiPoi</title>
+<meta name="claude:search" content="PoiPoi is a retro virtual pet game in the style of a Tamagotchi, in Czech. You feed a small pixel-art chicken, play with it and clean up after it on a green LCD screen inside a yellow egg-shaped handheld. Made for phones, saves automatically and keeps running while you are away. Also called a Tamagotchi clone or digital pet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  /* Layout: a yellow egg-shaped handheld centred on a navy field. Pixel LCD on top, three round buttons beneath.
+     Deliberately a single look (a physical toy), so no light/dark variants. */
+  :root {
+    --page: #1b2745;
+    --shell: #f4c430;
+    --shell-hi: #ffe27a;
+    --shell-lo: #c9971a;
+    --bezel: #2b3150;
+    --bezel-ink: #aab1d8;
+    --lcd-bg: #c4d19a;
+    --lcd-mid: #8c9f66;
+    --lcd-ink: #26311f;
+    --lcd-hi: #e8f0c6;
+    --btn: #e8563a;
+    --btn-lo: #a83a24;
+    --btn-ink: #fff3d6;
+    --label: #2a2412;
+    --px: "Press Start 2P", ui-monospace, "Courier New", monospace;
+    --screen: 256px;
+    --bsz: 58px;
+    color-scheme: dark;
+  }
+  @media (max-width: 350px), (max-height: 700px) {
+    :root { --screen: 192px; --bsz: 52px; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--page);
+    color: var(--label);
+    font-family: var(--px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-block: 16px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    min-height: 100%;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .egg {
+    width: calc(var(--screen) + 64px);
+    max-width: 100%;
+    background: var(--shell);
+    border-radius: 46% 46% 50% 50% / 30% 30% 40% 40%;
+    padding: 34px 18px 62px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    box-shadow:
+      inset -10px -12px 0 var(--shell-lo),
+      inset 8px 8px 0 var(--shell-hi),
+      0 14px 0 rgba(0, 0, 0, 0.28);
+  }
+  .brand {
+    margin: 0 0 14px;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 20px;
+    letter-spacing: 1px;
+    color: var(--label);
+  }
+
+  .bezel {
+    width: 100%;
+    background: var(--bezel);
+    border-radius: 14px;
+    padding: 8px 8px 6px;
+    box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
+  }
+  .lcd {
+    position: relative;
+    background: var(--lcd-bg);
+    padding: 6px;
+    border-radius: 4px;
+    box-shadow: inset 3px 3px 0 rgba(38, 49, 31, 0.28);
+  }
+  .lcd::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: repeating-linear-gradient(0deg, rgba(38, 49, 31, 0.06) 0 1px, transparent 1px 4px);
+    pointer-events: none;
+  }
+  .hud {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .meter { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .meter b { font-weight: 400; font-size: 8px; line-height: 10px; color: var(--lcd-ink); white-space: nowrap; }
+  .segs { display: flex; gap: 2px; }
+  .segs i { flex: 1; height: 6px; background: var(--lcd-ink); opacity: 0.2; }
+  .segs i.on { opacity: 1; }
+  .meter.low .segs { animation: blink 0.9s steps(2, jump-none) infinite; }
+  @keyframes blink { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+
+  #scr {
+    display: block;
+    width: var(--screen);
+    height: calc(var(--screen) * 0.75);
+    image-rendering: pixelated;
+    background: var(--lcd-bg);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .say {
+    min-height: 26px;
+    margin-top: 6px;
+    font-size: 8px;
+    line-height: 13px;
+    color: var(--lcd-ink);
+  }
+  .again {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px 6px;
+    border: 0;
+    background: var(--lcd-ink);
+    color: var(--lcd-hi);
+    font: inherit;
+    font-size: 8px;
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+  }
+  .info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 7px;
+    line-height: 10px;
+    color: var(--bezel-ink);
+    white-space: nowrap;
+  }
+  .snd {
+    font: inherit;
+    font-size: 7px;
+    background: transparent;
+    color: var(--bezel-ink);
+    border: 1px solid var(--bezel-ink);
+    padding: 3px 4px;
+    cursor: pointer;
+  }
+
+  .btns { display: flex; gap: 14px; justify-content: center; margin-top: 2px; }
+  .bw { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .bw span { font-size: 8px; color: var(--label); }
+  .btn {
+    width: var(--bsz);
+    height: var(--bsz);
+    border: 0;
+    border-radius: 50%;
+    background: var(--btn);
+    color: var(--btn-ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    box-shadow:
+      inset -4px -5px 0 var(--btn-lo),
+      inset 3px 3px 0 rgba(255, 255, 255, 0.28),
+      0 4px 0 var(--shell-lo);
+  }
+  .btn:active {
+    transform: translateY(3px);
+    box-shadow:
+      inset -2px -3px 0 var(--btn-lo),
+      inset 2px 2px 0 rgba(255, 255, 255, 0.28),
+      0 1px 0 var(--shell-lo);
+  }
+  .btn[disabled] { opacity: 0.45; cursor: default; }
+  .btn canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+  .btn:focus-visible, .snd:focus-visible, .again:focus-visible, #scr:focus-visible {
+    outline: 3px solid var(--lcd-hi);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .meter.low .segs { animation: none; opacity: 0.6; }
+  }
+</style>
+
+<main class="egg">
+  <h1 class="brand">PoiPoi</h1>
+
+  <div class="bezel">
+    <div class="lcd">
+      <div class="hud" aria-label="Stav PoiPoi">
+        <div class="meter" id="m-hunger"><b>Sytost</b><div class="segs"></div></div>
+        <div class="meter" id="m-fun"><b>Radost</b><div class="segs"></div></div>
+        <div class="meter" id="m-health"><b>Zdraví</b><div class="segs"></div></div>
+      </div>
+      <canvas id="scr" width="64" height="48" tabindex="0" aria-label="Obrazovka s kuřetem PoiPoi. Klepnutím ho pohladíš."></canvas>
+      <div class="say" id="say" role="status" aria-live="polite"></div>
+      <button class="again" id="again" hidden>NOVÉ VEJCE</button>
+    </div>
+    <div class="info">
+      <span id="stage">VEJCE</span>
+      <span id="age">--</span>
+      <button class="snd" id="snd" aria-pressed="true">ZVUK ZAP</button>
+    </div>
+  </div>
+
+  <div class="btns">
+    <div class="bw"><button class="btn" id="b-feed" aria-label="Krmit"><canvas class="ico" data-ico="feed" width="8" height="8"></canvas></button><span>KRMIT</span></div>
+    <div class="bw"><button class="btn" id="b-play" aria-label="Hrát si"><canvas class="ico" data-ico="play" width="8" height="8"></canvas></button><span>HRÁT</span></div>
+    <div class="bw"><button class="btn" id="b-clean" aria-label="Uklidit"><canvas class="ico" data-ico="clean" width="8" height="8"></canvas></button><span>ÚKLID</span></div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const cs = getComputedStyle(document.documentElement);
+  const tok = (n) => cs.getPropertyValue(n).trim();
+  const C = { bg: tok('--lcd-bg'), mid: tok('--lcd-mid'), ink: tok('--lcd-ink'), hi: tok('--lcd-hi') };
+  const PAL = { '1': C.ink, '2': C.mid, '3': C.hi };
+
+  const W = 64, H = 48, GROUND = 41;
+  const SLOTS = [2, 9, 48, 55];          // places where poop can land
+  const TUFTS = [12, 38, 44, 61];
+  const GROW_AT = 20 * 60;               // seconds of life until a chick becomes a hen
+  const OFFLINE_CAP = 6 * 3600;          // longest absence that is simulated
+  const OFFLINE_HEALTH_FLOOR = 20;       // a long absence never kills the chicken
+  const KEY = 'poipoi.save.v1';
+
+  /* ---------- sprites ---------- */
+  const HEN = [
+    '........2.2.....',
+    '........22222...',
+    '.......1111111..',
+    '.......1333131..',
+    '.......133333222',
+    '.......1333312..',
+    '......1333331...',
+    '..1..13333331...',
+    '.121.133333331..',
+    '.12211333333331.',
+    '..1333333333331.',
+    '..1333333333331.',
+    '...13333333331..',
+    '....111333111...',
+    '.......1.1......',
+    '......11.11.....'
+  ];
+  const CHICK = [
+    '....1111....',
+    '...133331...',
+    '...133131...',
+    '...1333322..',
+    '...133331...',
+    '..13333331..',
+    '.1333333331.',
+    '.1333333331.',
+    '..13333331..',
+    '...111111...',
+    '....1..1....',
+    '...11..11...'
+  ];
+  const EGG = [
+    '...1111...',
+    '..133331..',
+    '.13333331.',
+    '.13333331.',
+    '1333333331',
+    '1333333331',
+    '1333333331',
+    '1333333331',
+    '.13333331.',
+    '..111111..'
+  ];
+  const POOP = ['...1...', '..121..', '..1221.', '.122221', '1222221', '.111111'];
+  const HEART = ['.1.1.', '11111', '.111.', '..1..'];
+  const BALL = ['.111.', '13331', '13331', '13331', '.111.'];
+  const STAR = ['..1..', '.121.', '12221', '.121.', '..1..'];
+  const FEATHER = ['......1.', '.....12.', '...112..', '..1221..', '.1221...', '11......'];
+  const ICONS = {
+    feed: ['...11...', '..1111..', '.111111.', '.111111.', '.111111.', '..1111..', '...11...', '....1...'],
+    play: ['..1111..', '.1.11.1.', '1..11..1', '11111111', '1..11..1', '.1.11.1.', '..1111..', '........'],
+    clean: ['.....11.', '....11..', '...11...', '..11....', '.11111..', '1111111.', '1.1.1.1.', '........']
+  };
+
+  const cv = $('#scr');
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  function spr(rows, x, y, flip, pal) {
+    const p = pal || PAL;
+    const w = rows[0].length;
+    x = Math.round(x); y = Math.round(y);
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c < w; c++) {
+        const col = p[rows[r][flip ? w - 1 - c : c]];
+        if (col) { ctx.fillStyle = col; ctx.fillRect(x + c, y + r, 1, 1); }
+      }
+    }
+  }
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
+
+  document.querySelectorAll('canvas.ico').forEach((c) => {
+    const g = c.getContext('2d');
+    g.fillStyle = tok('--btn-ink');
+    ICONS[c.dataset.ico].forEach((row, y) => {
+      for (let x = 0; x < 8; x++) if (row[x] === '1') g.fillRect(x, y, 1, 1);
+    });
+  });
+
+  /* ---------- state ---------- */
+  function fresh() {
+    return { v: 1, stage: 'egg', hatch: 18, age: 0, hunger: 75, fun: 75, health: 100,
+             poops: [], pending: [], last: Date.now(), sound: true };
+  }
+  function load() {
+    try {
+      const j = JSON.parse(localStorage.getItem(KEY));
+      if (j && j.v === 1 && typeof j.hunger === 'number' && Array.isArray(j.poops)) return j;
+    } catch (e) {}
+    return null;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+  let S = load() || fresh();
+  const evt = { hatched: false, grown: false, poop: false, died: false };
+  const alive = () => S.stage === 'chick' || S.stage === 'hen';
+
+  function addPoop() {
+    if (S.poops.length >= SLOTS.length) return;
+    const free = SLOTS.filter((s) => !S.poops.includes(s));
+    S.poops.push(free[Math.floor(Math.random() * free.length)]);
+    evt.poop = true;
+  }
+
+  function stepSim(d, floor) {
+    if (S.stage === 'gone') return;
+    if (S.stage === 'egg') {
+      S.hatch -= d;
+      if (S.hatch <= 0) { S.stage = 'chick'; S.age = 0; evt.hatched = true; }
+      return;
+    }
+    S.age += d;
+    S.hunger = Math.max(0, S.hunger - d * 0.028);
+    S.fun = Math.max(0, S.fun - d * (0.02 + 0.008 * S.poops.length));
+    S.pending = S.pending.map((t) => t - d);
+    const due = S.pending.filter((t) => t <= 0).length;
+    S.pending = S.pending.filter((t) => t > 0);
+    for (let i = 0; i < due; i++) addPoop();
+
+    let loss = 0;
+    if (S.hunger <= 0) loss += 0.05;
+    if (S.fun <= 0) loss += 0.015;
+    if (S.poops.length >= 3) loss += 0.025;
+    if (loss > 0) {
+      if (S.health > floor) S.health = Math.max(floor, S.health - loss * d);
+    } else if (S.hunger > 30 && S.fun > 30 && S.poops.length < 2) {
+      S.health = Math.min(100, S.health + 0.02 * d);
+    }
+
+    if (S.stage === 'chick' && S.age >= GROW_AT) { S.stage = 'hen'; evt.grown = true; }
+    if (S.health <= 0) { S.health = 0; S.stage = 'gone'; evt.died = true; }
+  }
+  function sim(total, offline) {
+    let left = Math.min(total, OFFLINE_CAP);
+    const floor = offline ? OFFLINE_HEALTH_FLOOR : 0;
+    while (left > 0) { const d = Math.min(left, 10); left -= d; stepSim(d, floor); }
+  }
+
+  /* ---------- sound ---------- */
+  let ac = null;
+  function beep(f, d, when, type, v) {
+    if (!S.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const t = ac.currentTime + (when || 0);
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(v || 0.03, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(ac.destination);
+      o.start(t); o.stop(t + d + 0.02);
+    } catch (e) {}
+  }
+  const tune = (notes) => notes.forEach((n, i) => beep(n[0], n[1] || 0.08, i * 0.09));
+
+  /* ---------- speech line ---------- */
+  const sayEl = $('#say');
+  let override = null;
+  const IDLE = ['Poi poi!', 'Bok bok.', 'Cip cip!', 'Je mi fajn.', 'Poi?'];
+  function say(text, ms) { override = { text, until: Date.now() + (ms || 2600) }; }
+  function baseLine() {
+    if (S.stage === 'gone') return 'PoiPoi odešla hledat lepší farmu.';
+    if (S.stage === 'egg') return 'Vejce se hýbe. Klepni na něj!';
+    if (S.health < 35) return 'Není mi dobře...';
+    if (S.hunger < 20) return 'Mám hlad! Cip cip!';
+    if (S.poops.length >= 2) return 'Fuj! Ukliď to, prosím.';
+    if (S.fun < 20) return 'Nudím se...';
+    return IDLE[Math.floor(Date.now() / 9000) % IDLE.length];
+  }
+
+  /* ---------- animation ---------- */
+  const ch = { x: 22, tx: 22, face: 1 };
+  const parts = [];                      // floating hearts and sparkles
+  let anim = null, frameN = 0, petCool = 0;
+  const startAnim = (type, dur, extra) => { anim = Object.assign({ type, t: 0, dur }, extra || {}); };
+
+  function size() {
+    if (S.stage === 'hen') return { w: 16, h: 16, rows: HEN };
+    if (S.stage === 'chick') return { w: 12, h: 12, rows: CHICK };
+    return { w: 10, h: 10, rows: EGG };
+  }
+  function burst(n, type) {
+    const s = size();
+    for (let i = 0; i < n; i++) {
+      parts.push({ type: type || 'heart', x: ch.x + s.w / 2 - 2 + (i - (n - 1) / 2) * 6,
+                   y: GROUND - s.h - 2 - (i % 2) * 3, t: 0 });
+    }
+  }
+
+  function onAnimTick(a) {
+    if (a.type === 'eat') {
+      if (a.t >= 5 && a.t % 4 === 1) beep(520, 0.04);
+    } else if (a.type === 'play') {
+      if (a.t % 7 === 1) beep(a.t % 14 === 1 ? 660 : 880, 0.05);
+      if (a.t % 8 === 0) ch.face = -ch.face;
+    } else if (a.type === 'clean') {
+      const bx = -8 + (a.t / a.dur) * (W + 16);
+      S.poops = S.poops.filter((p) => bx < p + 2);
+      if (a.t % 3 === 0) beep(200 + (a.t % 2) * 60, 0.04, 0, 'sawtooth', 0.02);
+    }
+  }
+  function onAnimEnd(a) {
+    if (a.type === 'eat') {
+      S.hunger = Math.min(100, S.hunger + 30);
+      S.fun = Math.min(100, S.fun + 2);
+      S.pending.push(40 + Math.random() * 80);
+      burst(1);
+    } else if (a.type === 'play') {
+      S.fun = Math.min(100, S.fun + 30);
+      S.hunger = Math.max(0, S.hunger - 6);
+      burst(3);
+      tune([[660], [880], [1175, 0.14]]);
+    } else if (a.type === 'clean') {
+      S.poops = [];
+      S.fun = Math.min(100, S.fun + 4);
+      say('Hurá, čisťoulinko!');
+      tune([[880], [1175, 0.12]]);
+    }
+    save();
+  }
+
+  /* ---------- actions ---------- */
+  function refuse(msg) { startAnim('refuse', 10); say(msg); beep(140, 0.15, 0, 'square', 0.03); }
+  function feed() {
+    if (!alive() || anim) return;
+    if (S.hunger >= 95) return refuse('Jsem plná, díky!');
+    const s = size();
+    const gx = ch.face === 1 ? ch.x + s.w + 2 : ch.x - 5;
+    startAnim('eat', 24, { gx: Math.max(0, Math.min(W - 6, gx)) });
+    say('Mňam mňam!');
+    beep(440, 0.06);
+  }
+  function play() {
+    if (!alive() || anim) return;
+    if (S.hunger < 15) return refuse('Mám moc hlad na hraní.');
+    startAnim('play', 28);
+    say('Juchů!');
+  }
+  function clean() {
+    if (!alive() || anim) return;
+    if (!S.poops.length) return refuse('Už je tu čisto!');
+    startAnim('clean', 24);
+    say('Šup šup, uklízím!');
+  }
+  function pet() {
+    if (S.stage === 'egg') {
+      S.hatch -= 2;
+      beep(300 + Math.random() * 200, 0.05);
+      startAnim('wobble', 4);
+      return;
+    }
+    if (!alive() || anim || Date.now() < petCool) return;
+    petCool = Date.now() + 1200;
+    S.fun = Math.min(100, S.fun + 1.5);
+    startAnim('pet', 8);
+    burst(1);
+    say('Poi poi!', 1600);
+    tune([[784, 0.06], [988, 0.08]]);
+  }
+
+  /* ---------- drawing ---------- */
+  function drawGround() {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = C.ink; ctx.fillRect(0, GROUND + 1, W, 1);
+    ctx.fillStyle = C.mid;
+    for (let x = 0; x < W; x += 4) { ctx.fillRect(x, GROUND + 3, 1, 1); ctx.fillRect(x + 2, GROUND + 5, 1, 1); }
+    TUFTS.forEach((x) => { px(x, GROUND, C.mid); px(x - 1, GROUND - 1, C.mid); px(x + 1, GROUND - 1, C.mid); });
+  }
+  function drawPoops() {
+    S.poops.forEach((x) => {
+      spr(POOP, x, GROUND - 5);
+      if (frameN % 8 < 4) { px(x + 2, GROUND - 8, C.mid); px(x + 4, GROUND - 7, C.mid); }
+      else { px(x + 3, GROUND - 8, C.mid); px(x + 2, GROUND - 7, C.mid); }
+    });
+  }
+  function drawChicken() {
+    const s = size();
+    let x = ch.x, y = GROUND - (s.h - 1), rows = s.rows;
+    const a = anim;
+    if (S.stage === 'egg') {
+      x = 27;
+      const wob = (frameN % 24 < 2) ? -1 : (frameN % 24 < 4 ? 1 : 0);
+      x += (a && a.type === 'wobble') ? (a.t % 2 ? 1 : -1) : wob;
+      spr(EGG, x, y);
+      if (S.hatch < 9) {
+        px(x + 5, y + 2, C.ink); px(x + 4, y + 3, C.ink); px(x + 5, y + 4, C.ink); px(x + 4, y + 5, C.ink);
+      }
+      if (S.hatch < 4) { px(x + 3, y + 6, C.ink); px(x + 2, y + 5, C.ink); px(x + 6, y + 6, C.ink); }
+      return;
+    }
+    if (a) {
+      if (a.type === 'eat' && a.t >= 5) {
+        if (a.t % 4 >= 2) { y += 2; x += ch.face; }
+      } else if (a.type === 'peck') {
+        if (a.t >= 2 && a.t < 4) { y += 2; x += ch.face; }
+      } else if (a.type === 'play') {
+        y -= Math.round(Math.abs(Math.sin(a.t * 0.45)) * 7);
+      } else if (a.type === 'refuse') {
+        x += (a.t % 2) ? 1 : -1;
+      } else if (a.type === 'pet') {
+        if (a.t % 2) y -= 1;
+      } else if (a.type === 'flash') {
+        if (a.t % 4 < 2) rows = null;
+      }
+    } else if (ch.x !== ch.tx && frameN % 4 < 2) {
+      y -= 1;
+    }
+    if (rows) spr(rows, x, y, ch.face === -1);
+  }
+  function drawAnimProps() {
+    const a = anim;
+    if (!a) return;
+    if (a.type === 'eat') {
+      const fall = Math.min(1, a.t / 5);
+      const left = a.t < 5 ? 5 : Math.max(0, 5 - Math.floor((a.t - 5) / 4));
+      const off = [[0, 0], [3, 0], [6, 0], [1, -1], [4, -1]];
+      for (let i = 0; i < left; i++) {
+        const gy = a.t < 5 ? 4 + fall * (GROUND - 4 + off[i][1]) : GROUND + off[i][1];
+        ctx.fillStyle = C.ink;
+        ctx.fillRect(Math.round(a.gx + off[i][0]), Math.round(gy), 2, 1);
+      }
+    } else if (a.type === 'play') {
+      const s = size();
+      const bx = ch.face === 1 ? ch.x + s.w + 3 : ch.x - 8;
+      const by = GROUND - 4 - Math.round(Math.abs(Math.sin(a.t * 0.45 + 1.2)) * 14);
+      spr(BALL, Math.max(0, Math.min(W - 5, bx)), by);
+    } else if (a.type === 'clean') {
+      const bx = Math.round(-8 + (a.t / a.dur) * (W + 16));
+      ctx.fillStyle = C.mid;
+      for (let i = 1; i <= 4; i++) { ctx.fillRect(bx - i * 3, GROUND - ((a.t + i) % 3), 1, 1); }
+      ctx.fillStyle = C.ink; ctx.fillRect(bx + 4, 16, 1, GROUND - 22);
+      ctx.fillRect(bx + 1, GROUND - 6, 7, 1);
+      ctx.fillStyle = C.mid; ctx.fillRect(bx + 1, GROUND - 5, 7, 5);
+      ctx.fillStyle = C.ink; ctx.fillRect(bx + 2, GROUND - 4, 1, 4); ctx.fillRect(bx + 5, GROUND - 4, 1, 4);
+    } else if (a.type === 'flash') {
+      const s = size();
+      if (a.t % 3 < 2) spr(STAR, ch.x - 4, GROUND - s.h - 3);
+      if (a.t % 3 > 0) spr(STAR, ch.x + s.w - 1, GROUND - s.h + 2);
+    }
+  }
+  function drawParts() {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.t++; p.y -= 0.6;
+      if (p.t > 16) { parts.splice(i, 1); continue; }
+      spr(p.type === 'star' ? STAR : HEART, p.x, p.y);
+    }
+  }
+  function draw() {
+    drawGround();
+    if (S.stage === 'gone') { spr(FEATHER, 30, GROUND - 5); return; }
+    drawPoops();
+    drawChicken();
+    drawAnimProps();
+    drawParts();
+  }
+
+  /* ---------- HUD ---------- */
+  const SEGS = 5;
+  const meters = [['#m-hunger', 'hunger'], ['#m-fun', 'fun'], ['#m-health', 'health']].map(([sel, key]) => {
+    const el = $(sel), box = el.querySelector('.segs');
+    for (let i = 0; i < SEGS; i++) box.appendChild(document.createElement('i'));
+    return { el, key, segs: [...box.children], last: -1 };
+  });
+  const stageEl = $('#stage'), ageEl = $('#age'), againEl = $('#again');
+  const btns = [$('#b-feed'), $('#b-play'), $('#b-clean')];
+  const STAGE_NAME = { egg: 'VEJCE', chick: 'KUŘE', hen: 'SLEPICE', gone: 'ODEŠLA' };
+  let lastStage = '', lastAge = '', lastSay = '', lastGone = null;
+
+  function updateHud() {
+    meters.forEach((m) => {
+      const v = S.stage === 'egg' ? 0 : S[m.key];
+      const n = Math.ceil(v / (100 / SEGS) - 0.001);
+      if (n !== m.last) { m.segs.forEach((s, i) => s.classList.toggle('on', i < n)); m.last = n; }
+      m.el.classList.toggle('low', alive() && v < 25);
+    });
+    if (S.stage !== lastStage) { stageEl.textContent = STAGE_NAME[S.stage]; lastStage = S.stage; }
+    let age = '--';
+    if (alive()) {
+      const m = Math.floor(S.age / 60);
+      age = m < 60 ? m + ' MIN' : Math.floor(m / 60) + ' H ' + (m % 60) + ' MIN';
+    }
+    if (age !== lastAge) { ageEl.textContent = age; lastAge = age; }
+    const line = override && override.until > Date.now() ? override.text : baseLine();
+    if (line !== lastSay) { sayEl.textContent = line; lastSay = line; }
+    const gone = S.stage === 'gone';
+    if (gone !== lastGone) {
+      againEl.hidden = !gone;
+      btns.forEach((b) => { b.disabled = gone; });
+      lastGone = gone;
+    }
+  }
+
+  /* ---------- main loop ---------- */
+  function frame() {
+    frameN++;
+    const now = Date.now();
+    const dt = (now - S.last) / 1000;
+    S.last = now;
+    if (dt > 0) {
+      const away = dt > 8;
+      sim(dt, away);
+      if (away && dt > 90) say('Vítej zpět! Chyběl jsi jí.', 4500);
+    }
+
+    if (evt.hatched) {
+      evt.hatched = false;
+      startAnim('flash', 14); burst(2, 'star');
+      say('Vylíhlo se kuřátko! Poi poi!', 4500);
+      tune([[523], [659], [784], [1047, 0.2]]);
+      ch.x = ch.tx = 22;
+    }
+    if (evt.grown) {
+      evt.grown = false;
+      startAnim('flash', 14); burst(3, 'star');
+      say('PoiPoi vyrostla ve slepici!', 4500);
+      tune([[523], [659], [784], [1047, 0.2]]);
+    }
+    if (evt.poop) {
+      evt.poop = false;
+      if (!anim) say('Plop! Něco se stalo.', 2500);
+      beep(120, 0.1, 0, 'square', 0.03);
+    }
+    if (evt.died) {
+      evt.died = false; anim = null;
+      tune([[392, 0.16], [330, 0.16], [262, 0.3]]);
+      save();
+    }
+
+    if (anim) {
+      anim.t++;
+      onAnimTick(anim);
+      if (anim.t >= anim.dur) { const done = anim; anim = null; onAnimEnd(done); }
+    } else if (alive()) {
+      const s = size();
+      const maxX = 48 - s.w;
+      if (ch.x !== ch.tx) {
+        if (frameN % 2 === 0) { const dir = Math.sign(ch.tx - ch.x); ch.face = dir; ch.x += dir; }
+      } else if (Math.random() < 0.04) {
+        ch.tx = Math.round(14 + Math.random() * (maxX - 14));
+      } else if (Math.random() < 0.012) {
+        startAnim('peck', 6);
+      }
+      ch.x = Math.max(14, Math.min(maxX, ch.x));
+    }
+
+    draw();
+    updateHud();
+  }
+
+  /* ---------- input ---------- */
+  $('#b-feed').addEventListener('click', feed);
+  $('#b-play').addEventListener('click', play);
+  $('#b-clean').addEventListener('click', clean);
+  cv.addEventListener('pointerdown', pet);
+  cv.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pet(); } });
+  againEl.addEventListener('click', () => {
+    S = fresh(); anim = null; override = null; parts.length = 0;
+    ch.x = ch.tx = 22; ch.face = 1;
+    save();
+    say('Nové vejce! Klepni na něj.', 3500);
+  });
+  const sndEl = $('#snd');
+  function paintSound() {
+    sndEl.textContent = S.sound ? 'ZVUK ZAP' : 'ZVUK VYP';
+    sndEl.setAttribute('aria-pressed', S.sound ? 'true' : 'false');
+  }
+  sndEl.addEventListener('click', () => { S.sound = !S.sound; paintSound(); if (S.sound) beep(660, 0.06); save(); });
+  paintSound();
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  window.addEventListener('pagehide', save);
+  setInterval(save, 5000);
+  setInterval(frame, 125);
+  frame();
+})();
+</script>
+
+</body></html>

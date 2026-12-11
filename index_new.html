@@ -1,0 +1,1398 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PoiPoi">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b2745">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>PoiPoi</title>
+<meta name="claude:search" content="PoiPoi is a retro virtual pet game in the style of a Tamagotchi, in Czech. You feed a small pixel-art chicken, play with it and clean up after it on a green LCD screen inside a yellow egg-shaped handheld. The chicken evolves through seven creatures over several days and sleeps at night by the system clock. Made for phones, saves automatically. Also called a Tamagotchi clone or digital pet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  /* Layout: a yellow egg-shaped handheld centred on a navy field. Pixel LCD on top, three round buttons beneath.
+     Deliberately a single look (a physical toy), so no light/dark variants. */
+  :root {
+    --page: #1b2745;
+    --shell: #f4c430;
+    --shell-hi: #ffe27a;
+    --shell-lo: #c9971a;
+    --bezel: #2b3150;
+    --bezel-ink: #aab1d8;
+    --lcd-bg: #c4d19a;
+    --lcd-mid: #8c9f66;
+    --lcd-ink: #26311f;
+    --lcd-hi: #e8f0c6;
+    --btn: #e8563a;
+    --btn-lo: #a83a24;
+    --btn-ink: #fff3d6;
+    --label: #2a2412;
+    --px: "Press Start 2P", ui-monospace, "Courier New", monospace;
+    --screen: 256px;
+    --bsz: 58px;
+    color-scheme: dark;
+  }
+  @media (max-width: 350px), (max-height: 700px) {
+    :root { --screen: 192px; --bsz: 52px; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--label);
+    font-family: var(--px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-block: 16px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    min-height: 100%;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .egg {
+    width: calc(var(--screen) + 64px);
+    max-width: 100%;
+    background: var(--shell);
+    border-radius: 46% 46% 50% 50% / 30% 30% 40% 40%;
+    padding: 34px 18px 62px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    box-shadow:
+      inset -10px -12px 0 var(--shell-lo),
+      inset 8px 8px 0 var(--shell-hi),
+      0 14px 0 rgba(0, 0, 0, 0.28);
+  }
+  .brand {
+    margin: 0 0 14px;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 20px;
+    letter-spacing: 1px;
+    color: var(--label);
+  }
+
+  .bezel {
+    width: 100%;
+    background: var(--bezel);
+    border-radius: 14px;
+    padding: 8px 8px 6px;
+    box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.35);
+  }
+  .lcd {
+    position: relative;
+    background: var(--lcd-bg);
+    padding: 6px;
+    border-radius: 4px;
+    box-shadow: inset 3px 3px 0 rgba(38, 49, 31, 0.28);
+  }
+  .lcd::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: repeating-linear-gradient(0deg, rgba(38, 49, 31, 0.06) 0 1px, transparent 1px 4px);
+    pointer-events: none;
+  }
+  .hud {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .meter { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .meter b { font-weight: 400; font-size: 8px; line-height: 10px; color: var(--lcd-ink); white-space: nowrap; }
+  .segs { display: flex; gap: 2px; }
+  .segs i { flex: 1; height: 6px; background: var(--lcd-ink); opacity: 0.2; }
+  .segs i.on { opacity: 1; }
+  .meter.low .segs { animation: blink 0.9s steps(2, jump-none) infinite; }
+  @keyframes blink { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+
+  #scr {
+    display: block;
+    width: var(--screen);
+    height: calc(var(--screen) * 0.75);
+    image-rendering: pixelated;
+    background: var(--lcd-bg);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .say {
+    min-height: 26px;
+    margin-top: 6px;
+    font-size: 8px;
+    line-height: 13px;
+    color: var(--lcd-ink);
+  }
+  .again {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px 6px;
+    border: 0;
+    background: var(--lcd-ink);
+    color: var(--lcd-hi);
+    font: inherit;
+    font-size: 8px;
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+  }
+  .info {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 6px;
+    margin-top: 6px;
+    font-size: 7px;
+    line-height: 10px;
+    color: var(--bezel-ink);
+    white-space: nowrap;
+  }
+  .info + .info { margin-top: 5px; }
+  #stage { color: var(--lcd-hi); }
+  .snd {
+    font: inherit;
+    font-size: 7px;
+    background: transparent;
+    color: var(--bezel-ink);
+    border: 1px solid var(--bezel-ink);
+    padding: 3px 4px;
+    cursor: pointer;
+  }
+
+  .btns { display: flex; gap: 14px; justify-content: center; margin-top: 2px; }
+  .bw { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .bw span { font-size: 8px; color: var(--label); }
+  .btn {
+    width: var(--bsz);
+    height: var(--bsz);
+    border: 0;
+    border-radius: 50%;
+    background: var(--btn);
+    color: var(--btn-ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    box-shadow:
+      inset -4px -5px 0 var(--btn-lo),
+      inset 3px 3px 0 rgba(255, 255, 255, 0.28),
+      0 4px 0 var(--shell-lo);
+  }
+  .btn:active {
+    transform: translateY(3px);
+    box-shadow:
+      inset -2px -3px 0 var(--btn-lo),
+      inset 2px 2px 0 rgba(255, 255, 255, 0.28),
+      0 1px 0 var(--shell-lo);
+  }
+  .btn[disabled] { opacity: 0.45; cursor: default; }
+  .btn canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+  .btn:focus-visible, .snd:focus-visible, .again:focus-visible, #scr:focus-visible {
+    outline: 3px solid var(--lcd-hi);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .meter.low .segs { animation: none; opacity: 0.6; }
+  }
+</style>
+</head>
+<body>
+<main class="egg">
+  <h1 class="brand">PoiPoi</h1>
+
+  <div class="bezel">
+    <div class="lcd">
+      <div class="hud" aria-label="Stav PoiPoi">
+        <div class="meter" id="m-hunger"><b>Sytost</b><div class="segs"></div></div>
+        <div class="meter" id="m-fun"><b>Radost</b><div class="segs"></div></div>
+        <div class="meter" id="m-health"><b>Zdraví</b><div class="segs"></div></div>
+      </div>
+      <canvas id="scr" width="64" height="48" tabindex="0" aria-label="Obrazovka s PoiPoi. Klepnutím ji pohladíš."></canvas>
+      <div class="say" id="say" role="status" aria-live="polite"></div>
+      <button class="again" id="again" hidden>NOVÉ VEJCE</button>
+    </div>
+    <div class="info">
+      <span id="stage">VEJCE</span>
+      <span id="lv">LV 0/7</span>
+    </div>
+    <div class="info">
+      <span id="evo">--</span>
+      <button class="snd" id="snd" aria-pressed="true">ZVUK ZAP</button>
+    </div>
+  </div>
+
+  <div class="btns">
+    <div class="bw"><button class="btn" id="b-feed" aria-label="Krmit"><canvas class="ico" data-ico="feed" width="8" height="8"></canvas></button><span>KRMIT</span></div>
+    <div class="bw"><button class="btn" id="b-play" aria-label="Hrát si"><canvas class="ico" data-ico="play" width="8" height="8"></canvas></button><span>HRÁT</span></div>
+    <div class="bw"><button class="btn" id="b-clean" aria-label="Uklidit"><canvas class="ico" data-ico="clean" width="8" height="8"></canvas></button><span>ÚKLID</span></div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const cs = getComputedStyle(document.documentElement);
+  const tok = (n) => cs.getPropertyValue(n).trim();
+  const C = { bg: tok('--lcd-bg'), mid: tok('--lcd-mid'), ink: tok('--lcd-ink'), hi: tok('--lcd-hi') };
+  const PAL = { '1': C.ink, '2': C.mid, '3': C.hi, '4': C.ink, '5': C.ink };
+
+  const W = 64, H = 48, GROUND = 41;
+  const SLOTS = [2, 9, 48, 55];          // places where poop can land
+  const TUFTS = [12, 38, 44, 61];
+  const KEY = 'poipoi.save.v1';
+
+  /* ---------- tuning ---------- */
+  // How long each form lasts before it evolves (seconds of being awake):
+  // Kuře 1 h, Slepice 2 h, Kokrhel 4 h, Bouřkokur 8 h, Fénikuř 16 h, Drakokur 32 h, then Kosmokur forever.
+  const FORM_SECONDS = [3600, 7200, 14400, 28800, 57600, 115200];
+  const THRESH = FORM_SECONDS.reduce((a, s) => (a.push((a.length ? a[a.length - 1] : 0) + s), a), []);
+  const SLEEP_FROM = 20;                 // goes to sleep at 20:00 system time
+  const WAKE_AT = 6;                     // wakes up at 06:00 system time
+  const OFFLINE_CAP = 6 * 3600;          // longest absence (awake time) that is simulated
+  const OFFLINE_HEALTH_FLOOR = 20;       // a long absence never kills the pet
+  // Change per second while awake. Slow enough that a pet needs care roughly once an hour or two.
+  const R = { hunger: 0.0046, fun: 0.0035, funPoop: 0.0007, hurtHunger: 0.010, hurtFun: 0.003, hurtPoop: 0.005, heal: 0.006 };
+
+  /* ---------- sprites ---------- */
+  const SPR = {
+  "chick": [
+    "....1111....",
+    "...133331...",
+    "...133431...",
+    "...1333322..",
+    "...133331...",
+    "..13333331..",
+    ".1333333331.",
+    ".1333333331.",
+    "..13333331..",
+    "...111111...",
+    "....1..1....",
+    "...11..11..."
+  ],
+  "hen": [
+    "........2.2.....",
+    "........22222...",
+    ".......1111111..",
+    ".......1333431..",
+    ".......133333222",
+    ".......1333312..",
+    "......1333331...",
+    "..1..13333331...",
+    ".121.133333331..",
+    ".12211333333331.",
+    "..1333333333331.",
+    "..1333333333331.",
+    "...13333333331..",
+    "....111333111...",
+    ".......1.1......",
+    "......11.11....."
+  ],
+  "kokrhel": [
+    "..............1.1....",
+    ".............12121...",
+    "..11.........12221...",
+    ".1221.......1222221..",
+    "12221........13331...",
+    "122221......13334311.",
+    "122221......133333221",
+    "1222221.....13333321.",
+    ".122222111111333311..",
+    ".122222133333333121..",
+    "..12222333333333121..",
+    "...111333333333311...",
+    "....1333222333331....",
+    "....1322222223331....",
+    "....1322222223331....",
+    ".....12222222331.....",
+    "......132223331......",
+    ".......1333331.......",
+    "........11111........",
+    "........1..1.........",
+    "........11.11........"
+  ],
+  "bourkokur": [
+    "....................1......",
+    "...................121.....",
+    "..................1221.....",
+    ".................12221.....",
+    "..........1.....1222221....",
+    ".................11221.....",
+    "...........111...1211.....1",
+    "...1.....112221112111......",
+    ".......1122222222133311....",
+    ".....1122222222233334331...",
+    "....122222222222333333221..",
+    "....12222222221133333321...",
+    "....1222222333333333311....",
+    "...122222333333333331......",
+    "...122223333333333331......",
+    "...122223333333333331......",
+    "..1222233333333333331......",
+    "...122233333222333331......",
+    "...122233322222223331......",
+    "..122222332222222331.......",
+    ".1222111332222222331.......",
+    "12111...13332223331........",
+    ".1.......113333311.........",
+    "...........11111...........",
+    "....1......1...1...........",
+    "...........1...1...........",
+    "...........11..11.........."
+  ],
+  "fenikur": [
+    "................1.......",
+    "...............121...1..",
+    "...........111.121..121.",
+    "........1113321.121.121.",
+    "......1132333221121121..",
+    ".....13332333212121121..",
+    "....12333323321121221...",
+    "....13233323321.12221...",
+    "...133233323321.13331...",
+    "...13332332312113334311.",
+    "...133332323211333333221",
+    "...12333233221133333321.",
+    "....122332322113333311..",
+    ".....112332233333331....",
+    ".......1223333333331....",
+    "........113333333331....",
+    "........13333333331.....",
+    ".111111113333333331.....",
+    "1222222223333333331.....",
+    "1222222222333333221.....",
+    ".111111222333333221.....",
+    "...112222222333111......",
+    "..1222222221111.........",
+    ".12222122211..1.........",
+    ".122111221.1..1.........",
+    "..11.12221.11.11........",
+    "....12221...............",
+    "...12221................",
+    "...1221.................",
+    "....11.................."
+  ],
+  "drakokur": [
+    ".........1.......................",
+    "........121......................",
+    ".........11......................",
+    ".....111.121.....................",
+    "....122211121......11............",
+    ".....12222221.....12211..........",
+    "......12222221.....1122111.......",
+    ".......12222221.1..1.1133311....2",
+    ".......11222221121121333343311.2.",
+    "......1222222221211233333333131.2",
+    ".....12222222233333133333333331..",
+    "......111222333333333333331111...",
+    ".1.......11333333333333331.......",
+    "121......13333333333333331.......",
+    "221.....11333333333333311........",
+    "221....13333323232323331.........",
+    "221.1113333333333333331..........",
+    "2221333331113323232331...........",
+    "122333331...113333311............",
+    ".1233111.....111111..............",
+    "..111........1....1..............",
+    ".............1....1..............",
+    ".............111..111............"
+  ],
+  "kosmokur": [
+    "....................11111111...",
+    "...................11......11..",
+    "...................11......11..",
+    "....................11111111...",
+    "...............................",
+    ".....1.........................",
+    "....121...............111......",
+    ".....121.............12221.....",
+    "......121...........1222221....",
+    ".......121.........122222221...",
+    ".....112221........122222521...",
+    "....12222321..111112222222331..",
+    ".1..122222221122222222222231...",
+    "111..1122222222222222222211....",
+    ".1....1222322222222222221......",
+    ".....12222222222232222221......",
+    "....12222222232222222221.......",
+    ".....1111122222232222221.....1.",
+    ".........122223322222321....111",
+    "........112222333222321......1.",
+    ".......1222223333333321........",
+    ".....11222212222333221.........",
+    "....1222211.112222211..........",
+    "...122221.....11111............",
+    "...12211.......................",
+    "....11........................."
+  ]
+};
+  const PROP = {"hats": {"pirate": ["...111...", "..11311..", ".1111111.", "111111111"], "wizard": ["....1....", "...121...", "...121...", "..12221..", "..12321..", ".1222221.", ".1222221.", "111111111"], "chef": ["..1111..", ".133331.", "13333331", "13333331", ".133331.", ".123321.", ".111111."], "santa": ["....11...", "...1331..", "...1221..", "..122221.", ".12222221", "133333331", "133333331", ".1111111."], "party": ["...1...", "..131..", "..121..", ".12321.", ".12221.", "1232321", "1222221", "1111111"], "pumpkin": ["...11...", "..1221..", ".122221.", "12122121", "12222221", "12122121", ".122221.", "..1111.."], "bunny": [".11.11.", "1331331", "1331331", "1331331", "1231321", ".11.11."]}, "fox": [["..............1.1...", ".............12121..", ".11.....1111112221..", "133111.122222222221.", ".1322212222222224221", "..11222222222222221.", "....12122222222221..", ".....1.1222221111...", ".......1111111......", "......1.......1....."], ["..............1.1...", ".............12121..", ".11.....1111112221..", "133111.122222222221.", ".1322212222222224221", "..11222222222222221.", "....12122222222221..", ".....1.1222221111...", "........11111.......", ".........1.1........"]], "mouse": [["........11..", "....1111221.", ".1.13333331.", "1.1333333431", "...13333331.", "....111111.."], ["........11..", "....1111221.", ".1.13333331.", "1.1333333431", "...13333331.", "....111111.."]], "bfly": [["11.11", "13131", ".111.", "..1.."], ["..1..", ".131.", "..1..", "..1.."]], "snowman": ["..111..", ".13331.", ".13331.", "..111..", ".13331.", "1333331", "1333331", "1333331", ".11111."], "gem": ["..1..", ".131.", "13331", ".131.", "..1.."], "grain": [".11.", "1221", ".11."], "note": ["..11", "..1.", "..1.", "11..", "11.."], "bubble": [".1.", "1.1", ".1."], "excl": [".1.", ".1.", ".1.", "...", ".1."], "chest": [".11111111.", "1222222221", "1222332221", "1111111111", "1222222221", "1222222221", ".11111111."]};
+  // hat: where the hat sits, as an offset from the eye (the eye is marked '4' or '5' in every sprite)
+  const FORMS = [
+    { name: 'Kuře', rows: SPR.chick, hat: [-1, -2] },
+    { name: 'Slepice', rows: SPR.hen, hat: [-1, -1] },
+    { name: 'Kokrhel', rows: SPR.kokrhel, hat: [-1, -1] },
+    { name: 'Bouřkokur', rows: SPR.bourkokur, hat: [-1, -1] },
+    { name: 'Fénikuř', rows: SPR.fenikur, hat: [-1, -1] },
+    { name: 'Drakokur', rows: SPR.drakokur, hat: [-1, -1] },
+    { name: 'Kosmokur', rows: SPR.kosmokur, hat: [-2, -3], hover: true }
+  ];
+  FORMS.forEach((f) => {
+    f.eye = { x: 0, y: 0 };
+    f.rows.forEach((row, r) => { const c = row.search(/[45]/); if (c >= 0) f.eye = { x: c, y: r }; });
+  });
+  const LAST_FORM = FORMS.length - 1;
+  const EGG = [
+    '...1111...', '..133331..', '.13333331.', '.13333331.', '1333333331',
+    '1333333331', '1333333331', '1333333331', '.13333331.', '..111111..'
+  ];
+  const POOP = ['...1...', '..121..', '..1221.', '.122221', '1222221', '.111111'];
+  const HEART = ['.1.1.', '11111', '.111.', '..1..'];
+  const BALL = ['.111.', '13331', '13331', '13331', '.111.'];
+  const STAR = ['..1..', '.121.', '12221', '.121.', '..1..'];
+  const FEATHER = ['......1.', '.....12.', '...112..', '..1221..', '.1221...', '11......'];
+  const MOON = ['..111.', '.1331.', '1331..', '1331..', '.1331.', '..111.'];
+  const ZZ = ['1111', '..1.', '.1..', '1111'];
+  const ICONS = {
+    feed: ['...11...', '..1111..', '.111111.', '.111111.', '.111111.', '..1111..', '...11...', '....1...'],
+    play: ['..1111..', '.1.11.1.', '1..11..1', '11111111', '1..11..1', '.1.11.1.', '..1111..', '........'],
+    clean: ['.....11.', '....11..', '...11...', '..11....', '.11111..', '1111111.', '1.1.1.1.', '........']
+  };
+
+  const cv = $('#scr');
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  // '4' and '5' mark the eye (on a light / on a mid-tone face). When closed (asleep) the eye becomes a dash.
+  function spr(rows, x, y, flip, closed) {
+    const w = rows[0].length;
+    x = Math.round(x); y = Math.round(y);
+    const lids = [];
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c < w; c++) {
+        const ch = rows[r][flip ? w - 1 - c : c];
+        if (ch === '.') continue;
+        let col = PAL[ch];
+        if (ch === '4' || ch === '5') {
+          if (closed) { col = ch === '4' ? C.hi : C.mid; lids.push([x + c, y + r]); }
+          else col = C.ink;
+        }
+        if (col) { ctx.fillStyle = col; ctx.fillRect(x + c, y + r, 1, 1); }
+      }
+    }
+    if (lids.length) {
+      ctx.fillStyle = C.ink;
+      lids.forEach(([ex, ey]) => {
+        ctx.fillRect(ex, ey + 1, 1, 1);
+        ctx.fillRect(ex + (flip ? 1 : -1), ey + 1, 1, 1);
+      });
+    }
+  }
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
+
+  document.querySelectorAll('canvas.ico').forEach((c) => {
+    const g = c.getContext('2d');
+    g.fillStyle = tok('--btn-ink');
+    ICONS[c.dataset.ico].forEach((row, y) => {
+      for (let x = 0; x < 8; x++) if (row[x] === '1') g.fillRect(x, y, 1, 1);
+    });
+  });
+
+  /* ---------- clock: sleep between 20:00 and 06:00 ---------- */
+  function isNight(t) {
+    const h = new Date(t).getHours();
+    return h >= SLEEP_FROM || h < WAKE_AT;
+  }
+  function nextChange(t) {
+    const h = new Date(t).getHours();
+    const n = new Date(t);
+    if (h >= SLEEP_FROM) { n.setDate(n.getDate() + 1); n.setHours(WAKE_AT, 0, 0, 0); }
+    else if (h < WAKE_AT) n.setHours(WAKE_AT, 0, 0, 0);
+    else n.setHours(SLEEP_FROM, 0, 0, 0);
+    const r = n.getTime();
+    return r > t ? r : t + 60000;
+  }
+  const formFor = (age) => THRESH.reduce((f, th) => f + (age >= th ? 1 : 0), 0);
+
+  /* ---------- state ---------- */
+  function dayKey(t) { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+  // Random scenes: one or two per calendar day, and only while the game is open.
+  function newDayEv(prev) {
+    return { day: dayKey(Date.now()), n: 0, max: Math.random() < 0.5 ? 1 : 2,
+             wait: 45 + Math.random() * 150, last: prev ? prev.last : '' };
+  }
+  function fresh() {
+    return { v: 1, stage: 'egg', form: 0, hatch: 18, age: 0, hunger: 75, fun: 75, health: 100,
+             poops: [], pending: [], last: Date.now(), sound: true, hat: null, ev: newDayEv() };
+  }
+  function load() {
+    try {
+      const j = JSON.parse(localStorage.getItem(KEY));
+      if (j && j.v === 1 && typeof j.hunger === 'number' && Array.isArray(j.poops)) {
+        // saves from the first version used the stages "chick" and "hen"
+        if (j.stage === 'chick' || j.stage === 'hen') {
+          if (j.stage === 'hen') j.age = Math.max(j.age || 0, THRESH[0]);
+          j.stage = 'live';
+        }
+        if (j.stage !== 'egg' && j.stage !== 'live' && j.stage !== 'gone') return null;
+        j.age = j.age || 0;
+        j.form = j.stage === 'live' ? formFor(j.age) : 0;
+        if (!Array.isArray(j.pending)) j.pending = [];
+        if (!j.ev || typeof j.ev.wait !== 'number') j.ev = newDayEv();
+        if (!PROP.hats[j.hat]) j.hat = null;
+        return j;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+  let S = load() || fresh();
+  const evt = { hatched: false, evolved: false, poop: false, died: false };
+  const alive = () => S.stage === 'live';
+  let asleep = alive() && isNight(Date.now());
+  let lastNight = isNight(Date.now());
+
+  function addPoop() {
+    if (S.poops.length >= SLOTS.length) return;
+    const free = SLOTS.filter((s) => !S.poops.includes(s));
+    S.poops.push(free[Math.floor(Math.random() * free.length)]);
+    evt.poop = true;
+  }
+
+  function stepSim(d, floor) {
+    if (S.stage === 'gone') return;
+    if (S.stage === 'egg') {
+      S.hatch -= d;
+      if (S.hatch <= 0) { S.stage = 'live'; S.age = 0; S.form = 0; evt.hatched = true; }
+      return;
+    }
+    S.age += d;
+    S.hunger = Math.max(0, S.hunger - d * R.hunger);
+    S.fun = Math.max(0, S.fun - d * (R.fun + R.funPoop * S.poops.length));
+    S.pending = S.pending.map((t) => t - d);
+    const due = S.pending.filter((t) => t <= 0).length;
+    S.pending = S.pending.filter((t) => t > 0);
+    for (let i = 0; i < due; i++) addPoop();
+
+    let loss = 0;
+    if (S.hunger <= 0) loss += R.hurtHunger;
+    if (S.fun <= 0) loss += R.hurtFun;
+    if (S.poops.length >= 3) loss += R.hurtPoop;
+    if (loss > 0) {
+      if (S.health > floor) S.health = Math.max(floor, S.health - loss * d);
+    } else if (S.hunger > 30 && S.fun > 30 && S.poops.length < 2) {
+      S.health = Math.min(100, S.health + R.heal * d);
+    }
+
+    const f = formFor(S.age);
+    if (f > S.form) { S.form = f; evt.evolved = true; }
+    if (S.health <= 0) { S.health = 0; S.stage = 'gone'; evt.died = true; }
+  }
+
+  // Walks wall-clock time from `from` to `to`. While the pet sleeps nothing changes: no ageing, no hunger, no growth.
+  function simulate(from, to, offline) {
+    let t = from;
+    let budget = offline ? OFFLINE_CAP : Infinity;
+    const floor = offline ? OFFLINE_HEALTH_FLOOR : 0;
+    while (t < to && budget > 0 && S.stage !== 'gone') {
+      const nc = nextChange(t);
+      if (S.stage === 'live' && isNight(t)) { t = Math.min(to, nc); continue; }
+      const stepMs = Math.min(10000, to - t, nc - t);
+      stepSim(stepMs / 1000, floor);
+      t += stepMs;
+      budget -= stepMs / 1000;
+    }
+  }
+
+  /* ---------- sound ---------- */
+  let ac = null;
+  function beep(f, d, when, type, v) {
+    if (!S.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const t = ac.currentTime + (when || 0);
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(v || 0.03, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(ac.destination);
+      o.start(t); o.stop(t + d + 0.02);
+    } catch (e) {}
+  }
+  const tune = (notes) => notes.forEach((n, i) => beep(n[0], n[1] || 0.08, i * 0.09));
+
+  /* ---------- speech line ---------- */
+  const sayEl = $('#say');
+  let override = null;
+  const IDLE = ['Poi poi!', 'Bok bok.', 'Cip cip!', 'Je mi fajn.', 'Poi?'];
+  function say(text, ms) { override = { text, until: Date.now() + (ms || 2600) }; }
+  function baseLine() {
+    if (S.stage === 'gone') return 'PoiPoi odešla hledat lepší farmu.';
+    if (S.stage === 'egg') return 'Vejce se hýbe. Klepni na něj!';
+    if (asleep) return 'Zzz... PoiPoi spí. Vstává v 6:00.';
+    if (S.health < 35) return 'Není mi dobře...';
+    if (S.hunger < 20) return 'Mám hlad! Cip cip!';
+    if (S.poops.length >= 2) return 'Fuj! Ukliď to, prosím.';
+    if (S.fun < 20) return 'Nudím se...';
+    return IDLE[Math.floor(Date.now() / 9000) % IDLE.length];
+  }
+
+  /* ---------- animation ---------- */
+  const ch = { x: 22, tx: 22, face: 1 };
+  const parts = [];                      // floating hearts and sparkles
+  let anim = null, frameN = 0, petCool = 0;
+  let EV = null;                         // the scene that is playing right now, if any
+  let head = { x: 30, y: 20 };           // screen position of the top of the pet's head
+  const startAnim = (type, dur, extra) => { anim = Object.assign({ type, t: 0, dur }, extra || {}); };
+
+  function size() {
+    if (S.stage === 'egg') return { w: 10, h: 10, rows: EGG, hover: false };
+    const f = FORMS[S.form];
+    return { w: f.rows[0].length, h: f.rows.length, rows: f.rows, hover: !!f.hover };
+  }
+  function hoverPx() {
+    const s = size();
+    if (!s.hover || !alive()) return 0;
+    return asleep ? 2 : 4 + Math.round(Math.sin(frameN / 5) * 1.5);
+  }
+  function burst(n, type) {
+    const s = size();
+    for (let i = 0; i < n; i++) {
+      parts.push({ type: type || 'heart', x: ch.x + s.w / 2 - 2 + (i - (n - 1) / 2) * 6,
+                   y: GROUND - s.h - 2 - (i % 2) * 3, t: 0 });
+    }
+  }
+
+  function onAnimTick(a) {
+    if (a.type === 'eat') {
+      if (a.t >= 5 && a.t % 4 === 1) beep(520, 0.04);
+    } else if (a.type === 'play') {
+      if (a.t % 7 === 1) beep(a.t % 14 === 1 ? 660 : 880, 0.05);
+      if (a.t % 8 === 0) ch.face = -ch.face;
+    } else if (a.type === 'clean') {
+      const bx = -8 + (a.t / a.dur) * (W + 16);
+      S.poops = S.poops.filter((p) => bx < p + 2);
+      if (a.t % 3 === 0) beep(200 + (a.t % 2) * 60, 0.04, 0, 'sawtooth', 0.02);
+    }
+  }
+  function onAnimEnd(a) {
+    if (a.type === 'eat') {
+      S.hunger = Math.min(100, S.hunger + 30);
+      S.fun = Math.min(100, S.fun + 2);
+      S.pending.push(40 + Math.random() * 80);
+      burst(1);
+    } else if (a.type === 'play') {
+      S.fun = Math.min(100, S.fun + 30);
+      S.hunger = Math.max(0, S.hunger - 6);
+      burst(3);
+      tune([[660], [880], [1175, 0.14]]);
+    } else if (a.type === 'clean') {
+      S.poops = [];
+      S.fun = Math.min(100, S.fun + 4);
+      say('Hurá, čisťoulinko!');
+      tune([[880], [1175, 0.12]]);
+    }
+    save();
+  }
+
+  /* ---------- actions ---------- */
+  function refuse(msg) { startAnim('refuse', 10); say(msg); beep(140, 0.15, 0, 'square', 0.03); }
+  function sleeping() {
+    if (!asleep) return false;
+    say('Pssst... PoiPoi spí. Vstává v 6:00.');
+    return true;
+  }
+  function feed() {
+    if (!alive() || anim || sleeping()) return;
+    if (S.hunger >= 95) return refuse('Jsem plná, díky!');
+    const s = size();
+    const gx = ch.face === 1 ? ch.x + s.w + 2 : ch.x - 5;
+    startAnim('eat', 24, { gx: Math.max(0, Math.min(W - 6, gx)) });
+    say('Mňam mňam!');
+    beep(440, 0.06);
+  }
+  function play() {
+    if (!alive() || anim || sleeping()) return;
+    if (S.hunger < 15) return refuse('Mám moc hlad na hraní.');
+    startAnim('play', 28);
+    say('Juchů!');
+  }
+  function clean() {
+    if (!alive() || anim) return;
+    if (!S.poops.length) return refuse('Už je tu čisto!');
+    startAnim('clean', 24);
+    say('Šup šup, uklízím!');
+  }
+  function pet() {
+    if (S.stage === 'egg') {
+      S.hatch -= 2;
+      beep(300 + Math.random() * 200, 0.05);
+      startAnim('wobble', 4);
+      return;
+    }
+    if (!alive() || anim || Date.now() < petCool) return;
+    if (sleeping()) return;
+    petCool = Date.now() + 1200;
+    S.fun = Math.min(100, S.fun + 1.5);
+    startAnim('pet', 8);
+    burst(1);
+    say('Poi poi!', 1600);
+    tune([[784, 0.06], [988, 0.08]]);
+  }
+
+  /* ---------- drawing ---------- */
+  const STARS = [[8, 6], [20, 3], [38, 9], [46, 3], [58, 20], [5, 22], [30, 14]];
+  function drawGround() {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    if (asleep) {                         // night: dithered sky, moon and twinkling stars
+      ctx.fillStyle = C.mid;
+      for (let y = 0; y < GROUND; y++) for (let x = (y % 2) * 2; x < W; x += 4) ctx.fillRect(x, y, 1, 1);
+      if (!(EV && EV.def.id === 'fullmoon')) spr(MOON, 53, 3);
+      STARS.forEach((s, i) => { if ((frameN + i * 5) % 16 < 11) px(s[0], s[1], C.ink); });
+    }
+    ctx.fillStyle = C.ink; ctx.fillRect(0, GROUND + 1, W, 1);
+    ctx.fillStyle = C.mid;
+    for (let x = 0; x < W; x += 4) { ctx.fillRect(x, GROUND + 3, 1, 1); ctx.fillRect(x + 2, GROUND + 5, 1, 1); }
+    TUFTS.forEach((x) => { px(x, GROUND, C.mid); px(x - 1, GROUND - 1, C.mid); px(x + 1, GROUND - 1, C.mid); });
+  }
+  function drawPoops() {
+    S.poops.forEach((x) => {
+      spr(POOP, x, GROUND - 5);
+      if (frameN % 8 < 4) { px(x + 2, GROUND - 8, C.mid); px(x + 4, GROUND - 7, C.mid); }
+      else { px(x + 3, GROUND - 8, C.mid); px(x + 2, GROUND - 7, C.mid); }
+    });
+  }
+  function drawZ(x, y, w) {
+    const hx = ch.face === 1 ? x + w - 3 : x - 1;
+    for (let k = 0; k < 2; k++) {
+      const ph = (frameN + k * 12) % 24;
+      if (ph > 20) continue;
+      spr(ZZ, hx + k * 3 * ch.face, y - 6 - (ph >> 1), false);
+    }
+  }
+  function drawChicken() {
+    const s = size();
+    const hov = hoverPx();
+    let x = ch.x, y = GROUND - (s.h - 1) - hov, rows = s.rows;
+    const a = anim;
+    if (S.stage === 'egg') {
+      x = 27;
+      const wob = (frameN % 24 < 2) ? -1 : (frameN % 24 < 4 ? 1 : 0);
+      x += (a && a.type === 'wobble') ? (a.t % 2 ? 1 : -1) : wob;
+      spr(EGG, x, y);
+      if (S.hatch < 9) {
+        px(x + 5, y + 2, C.ink); px(x + 4, y + 3, C.ink); px(x + 5, y + 4, C.ink); px(x + 4, y + 5, C.ink);
+      }
+      if (S.hatch < 4) { px(x + 3, y + 6, C.ink); px(x + 2, y + 5, C.ink); px(x + 6, y + 6, C.ink); }
+      return;
+    }
+    if (EV) {                             // scene reactions: a small shake, hop or float on top of the normal pose
+      const p = EV.def.pose ? EV.def.pose(EV.t, EV) : poseFor(EV.mood, EV.t);
+      x += p.dx; y += p.dy;
+      if (EV.def.lift) y -= EV.def.lift(EV.t);
+    }
+    if (a) {
+      if (a.type === 'eat' && a.t >= 5) {
+        if (a.t % 4 >= 2) { y += 2; x += ch.face; }
+      } else if (a.type === 'peck') {
+        if (a.t >= 2 && a.t < 4) { y += 2; x += ch.face; }
+      } else if (a.type === 'play') {
+        y -= Math.round(Math.abs(Math.sin(a.t * 0.45)) * 7);
+      } else if (a.type === 'refuse') {
+        x += (a.t % 2) ? 1 : -1;
+      } else if (a.type === 'pet') {
+        if (a.t % 2) y -= 1;
+      } else if (a.type === 'flash') {
+        if (a.t % 4 < 2) rows = null;
+      }
+    } else if (ch.x !== ch.tx && frameN % 4 < 2) {
+      y -= 1;
+    }
+    if (hov) {                            // floating forms cast a shadow
+      ctx.fillStyle = C.mid;
+      const sw = 12 - hov;
+      ctx.fillRect(Math.round(ch.x + s.w / 2 - sw / 2), GROUND, sw, 1);
+    }
+    const flip = ch.face === -1;
+    const f = FORMS[S.form];
+    const ex = f.eye.x + f.hat[0], ey = f.eye.y + f.hat[1];
+    head = { x: x + (flip ? s.w - 1 - ex : ex), y: y + ey };       // where a hat sits, in screen pixels
+    if (rows) {
+      spr(rows, x, y, flip, asleep);
+      if (S.hat) {
+        const hr = PROP.hats[S.hat];
+        spr(hr, head.x - (hr[0].length >> 1), head.y - hr.length + 1, flip);
+      }
+    }
+    if (asleep) drawZ(x, y, s.w);
+  }
+  function drawAnimProps() {
+    const a = anim;
+    if (!a) return;
+    if (a.type === 'eat') {
+      const fall = Math.min(1, a.t / 5);
+      const left = a.t < 5 ? 5 : Math.max(0, 5 - Math.floor((a.t - 5) / 4));
+      const off = [[0, 0], [3, 0], [6, 0], [1, -1], [4, -1]];
+      for (let i = 0; i < left; i++) {
+        const gy = a.t < 5 ? 4 + fall * (GROUND - 4 + off[i][1]) : GROUND + off[i][1];
+        ctx.fillStyle = C.ink;
+        ctx.fillRect(Math.round(a.gx + off[i][0]), Math.round(gy), 2, 1);
+      }
+    } else if (a.type === 'play') {
+      const s = size();
+      const bx = ch.face === 1 ? ch.x + s.w + 3 : ch.x - 8;
+      const by = GROUND - 4 - Math.round(Math.abs(Math.sin(a.t * 0.45 + 1.2)) * 14);
+      spr(BALL, Math.max(0, Math.min(W - 5, bx)), by);
+    } else if (a.type === 'clean') {
+      const bx = Math.round(-8 + (a.t / a.dur) * (W + 16));
+      ctx.fillStyle = C.mid;
+      for (let i = 1; i <= 4; i++) { ctx.fillRect(bx - i * 3, GROUND - ((a.t + i) % 3), 1, 1); }
+      ctx.fillStyle = C.ink; ctx.fillRect(bx + 4, 16, 1, GROUND - 22);
+      ctx.fillRect(bx + 1, GROUND - 6, 7, 1);
+      ctx.fillStyle = C.mid; ctx.fillRect(bx + 1, GROUND - 5, 7, 5);
+      ctx.fillStyle = C.ink; ctx.fillRect(bx + 2, GROUND - 4, 1, 4); ctx.fillRect(bx + 5, GROUND - 4, 1, 4);
+    } else if (a.type === 'flash') {
+      const s = size();
+      const top = GROUND - s.h - hoverPx();
+      if (a.t % 3 < 2) spr(STAR, ch.x - 4, top - 1);
+      if (a.t % 3 > 0) spr(STAR, ch.x + s.w - 1, top + 4);
+    }
+  }
+  function drawParts() {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.t++; p.y -= (p.vy == null ? 0.6 : p.vy); p.x += p.vx || 0;
+      if (p.t > (p.life || 16)) { parts.splice(i, 1); continue; }
+      const rows = p.type === 'star' ? STAR : p.type === 'note' ? PROP.note : p.type === 'bubble' ? PROP.bubble : HEART;
+      spr(rows, p.x, p.y);
+    }
+  }
+  function draw() {
+    drawGround();
+    if (S.stage === 'gone') { spr(FEATHER, 30, GROUND - 5); return; }
+    if (EV && EV.def.back) EV.def.back(EV.t, EV);
+    drawPoops();
+    if (EV && EV.def.mid) EV.def.mid(EV.t, EV);
+    drawChicken();
+    drawAnimProps();
+    if (EV && EV.def.front) EV.def.front(EV.t, EV);
+    drawParts();
+  }
+
+  /* ---------- random scenes ---------- */
+  // Twenty passive scenes. They never change the pet's needs, they only play out on the screen.
+  // Only costumes (hats) stay afterwards. A scene starts at most once or twice per calendar day and only while the game is open.
+  const NOP = { dx: 0, dy: 0 };
+  const rnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const ramp = (t, dur, edge) => Math.max(0, Math.min(1, t / edge, (dur - t) / edge));
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const monthNow = () => new Date().getMonth();
+  function fillR(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+  function disc(cx, cy, r, col) {
+    ctx.fillStyle = col;
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      if (x * x + y * y <= r * r + r * 0.8) ctx.fillRect(Math.round(cx + x), Math.round(cy + y), 1, 1);
+    }
+  }
+  function ell(cx, cy, rx, ry, col) {
+    ctx.fillStyle = col;
+    for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+      if ((x / (rx + 0.4)) ** 2 + (y / (ry + 0.4)) ** 2 <= 1) ctx.fillRect(Math.round(cx + x), Math.round(cy + y), 1, 1);
+    }
+  }
+  function ring(cx, cy, r, col) {
+    ctx.fillStyle = col;
+    const n = Math.max(24, Math.round(r * 8));
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2;
+      ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1);
+    }
+  }
+  function ln(x0, y0, x1, y1, col) {
+    ctx.fillStyle = col;
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(lerp(x0, x1, i / n)), Math.round(lerp(y0, y1, i / n)), 1, 1);
+  }
+  function clipped(fn) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, GROUND + 1); ctx.clip(); fn(); ctx.restore(); }
+  function cloud(cx, cy, col) { disc(cx - 5, cy + 1, 3, col); disc(cx, cy - 1, 4, col); disc(cx + 5, cy + 1, 3, col); fillR(cx - 8, cy + 1, 16, 3, col); }
+  function cloudRow(t, col) { [8, 26, 44, 60].forEach((cx, i) => cloud(cx + Math.round(Math.sin(t * 0.02 + i) * 2), 5, col)); }
+  function rainDrops(t, n, slant, col) {
+    for (let i = 0; i < n; i++) {
+      const y = (t * 3 + Math.floor(rnd(i + 99) * 50)) % 50 - 4;
+      const x = Math.floor(rnd(i) * (W + 12)) - 6 - Math.round(y * slant);
+      if (y < 9) continue;
+      if (y >= GROUND - 1) { fillR(x - 1, GROUND, 1, 1, C.mid); fillR(x + 1, GROUND, 1, 1, C.mid); continue; }
+      fillR(x, y, 1, 2, col);
+    }
+  }
+  const floodLvl = (t) => Math.round(8 * ramp(t, 320, 80));
+  function water(t, lvl) {
+    if (lvl <= 0) return;
+    const base = GROUND + 1 - lvl;
+    for (let x = 0; x < W; x++) {
+      const top = base + Math.round(Math.sin((x + t * 0.7) * 0.45));
+      ctx.fillStyle = C.mid; ctx.fillRect(x, top, 1, H - top);
+      ctx.fillStyle = C.ink; ctx.fillRect(x, top, 1, 1);
+    }
+    ctx.fillStyle = C.hi;
+    for (let i = 0; i < 8; i++) ctx.fillRect(Math.round((rnd(i) * W + t * 0.3 * (1 + i % 3)) % W), base + 3 + (i % 4) * 2, 1, 1);
+  }
+  function poseFor(m, t) {
+    switch (m) {
+      case 'joy': return { dx: 0, dy: -Math.round(Math.abs(Math.sin(t * 0.3)) * 3) };
+      case 'scared': return { dx: (t >> 1) % 2 ? 1 : -1, dy: 0 };
+      case 'shake': return { dx: (t >> 1) % 2 ? 1 : 0, dy: 0 };
+      case 'bob': return { dx: 0, dy: Math.round(Math.sin(t * 0.15)) };
+      case 'pant': return { dx: 0, dy: (t % 12) < 6 ? 0 : -1 };
+      case 'dance': return { dx: ((t >> 3) % 2) ? 1 : -1, dy: -((t >> 2) % 2) };
+      case 'dig': return { dx: 0, dy: (t % 16) < 8 ? 0 : 1 };
+      default: return NOP;
+    }
+  }
+  const hatH = () => (S.hat ? PROP.hats[S.hat].length - 1 : 0);
+  const starsAt = (x, y, n) => { for (let i = 0; i < n; i++) parts.push({ type: 'star', x: x - 2 + (i - (n - 1) / 2) * 6, y: y - 3 - (i % 2) * 3, t: 0 }); };
+  const exclaim = () => spr(PROP.excl, head.x - 1, head.y - 8 - hatH());
+  function hatFall(id, t, t0, t1) {       // a hat drops onto the head from above
+    if (S.hat === id || t < t0) return;
+    const hr = PROP.hats[id];
+    const p = Math.min(1, (t - t0) / (t1 - t0));
+    spr(hr, head.x - (hr[0].length >> 1), lerp(-hr.length, head.y - hr.length + 1, p * p), ch.face === -1);
+  }
+  function hatLand(id) { S.hat = id; starsAt(head.x, head.y - 4, 3); tune([[784], [988], [1319, 0.15]]); save(); }
+
+  function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(y, mo - 1, da);
+  }
+  function seasonHat(t) {
+    const d = new Date(t), m = d.getMonth(), day = d.getDate();
+    if ((m === 11 && day === 31) || (m === 0 && day === 1)) return 'party';
+    if ((m === 11) || (m === 0 && day <= 6)) return 'santa';
+    if ((m === 9 && day >= 24) || (m === 10 && day === 1)) return 'pumpkin';
+    const diff = Math.round((new Date(d.getFullYear(), m, day) - easter(d.getFullYear())) / 86400000);
+    if (diff >= -7 && diff <= 1) return 'bunny';
+    return null;
+  }
+  const SEASON_TEXT = { santa: 'Veselé Vánoce!', party: 'Šťastný nový rok!', pumpkin: 'Halloween! Bú!', bunny: 'Veselé Velikonoce!' };
+  function moonFull(t) {                  // true within about a day and a half of a real full moon
+    const syn = 29.530588853;
+    const age = (((t - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % syn + syn) % syn;
+    return Math.abs(age - syn / 2) < 1.3;
+  }
+  function bflyPos(t) {
+    const path = (u) => ({ x: 32 + 24 * Math.sin(u * 0.03), y: 13 + 9 * Math.sin(u * 0.08) });
+    const tx = head.x, ty = head.y - 4 - hatH();
+    if (t < 190) return path(t);
+    if (t < 230) { const a = path(190), p = (t - 190) / 40; return { x: lerp(a.x, tx, p), y: lerp(a.y, ty, p) }; }
+    if (t < 290) return { x: tx, y: ty, landed: true };
+    const q = t - 290;
+    return { x: tx + q, y: ty - q * 0.6 };
+  }
+
+  const EVENTS = [
+    // weather and nature
+    { id: 'rain', dur: 240, mood: 'joy', text: 'Prší! Šplouch šplouch!',
+      react: { 4: { mood: 'shake', text: 'Brr, mokré peří!' }, 5: { mood: 'shake', text: 'Pššt! Hasí se mi plamen!' }, 6: { mood: 'calm', text: 'Voda z nebe? Zajímavé.' } },
+      back: (t) => cloudRow(t, C.mid),
+      front: (t) => rainDrops(t, Math.round(30 * ramp(t, 240, 30)), 0.15, C.ink) },
+    { id: 'flood', dur: 320, mood: 'bob', text: 'Povodeň! Plavu!', lift: floodLvl, lines: [[255, 'Jé, voda opadá.']],
+      back: (t) => cloudRow(t, C.mid),
+      mid: (t) => water(t, floodLvl(t)),
+      front: (t) => rainDrops(t, Math.round(12 * ramp(t, 320, 40)), 0.1, C.ink) },
+    { id: 'storm', dur: 280, mood: 'scared', text: 'Hrom! Bojím se!', flashes: [70, 150, 215],
+      react: { 3: { mood: 'joy', text: 'Juchů! To je moje počasí!' }, 6: { mood: 'calm', text: 'Jen pár výbojů.' } },
+      tick(t, E) { if (E.def.flashes.includes(t)) beep(70, 0.5, 0, 'sawtooth', 0.04); },
+      back(t, E) {
+        const fl = E.def.flashes.find((f) => t >= f && t < f + 3);
+        if (fl) {
+          fillR(0, 0, W, GROUND + 1, C.hi);
+          const bx = 12 + Math.floor(rnd(fl) * 40);
+          ln(bx, 9, bx - 3, 18, C.ink); ln(bx - 3, 18, bx + 1, 19, C.ink); ln(bx + 1, 19, bx - 4, GROUND, C.ink);
+        }
+        cloudRow(t, C.ink);
+      },
+      front: (t) => rainDrops(t, Math.round(44 * ramp(t, 280, 30)), 0.3, C.ink) },
+    { id: 'snow', dur: 300, mood: 'joy', text: 'Sněží! Hurá!', lines: [[150, 'Stavíme sněhuláka!']],
+      ok: () => { const m = monthNow(); return m === 11 || m <= 1; },
+      react: { 4: { mood: 'shake', text: 'Brr! Sníh!' }, 5: { mood: 'joy', text: 'Roztavím ho!' } },
+      mid(t) {
+        const n = t > 260 ? Math.max(0, 9 - Math.floor((t - 260) / 4)) : Math.min(9, Math.max(0, Math.floor((t - 90) / 10)));
+        if (n) spr(PROP.snowman.slice(9 - n), 53, GROUND - n + 1);
+      },
+      front(t) {
+        const n = Math.round(32 * ramp(t, 300, 30));
+        for (let i = 0; i < n; i++) fillR(rnd(i) * W + Math.sin((t + i * 9) * 0.08) * 3, (t * 0.7 + rnd(i + 50) * 44) % 44, 1, 1, i % 3 ? C.ink : C.mid);
+      } },
+    { id: 'rainbow', dur: 260, mood: 'joy', text: 'Duha! Ta je krásná!',
+      back(t) {
+        const show = Math.min(1, t / 80), hide = Math.max(0, (t - 190) / 70);
+        const cols = [C.ink, C.mid, C.ink];
+        for (let k = 0; k < 3; k++) {
+          const r = 27 - k * 2.5;
+          for (let i = 0; i <= 160; i++) {
+            const u = i / 160;
+            if (u > show || u < hide) continue;
+            const a = Math.PI + u * Math.PI;
+            fillR(32 + Math.cos(a) * r, GROUND + Math.sin(a) * r * 0.9, 1, 2, cols[k]);
+          }
+        }
+      } },
+    { id: 'heat', dur: 300, mood: 'pant', text: 'Uf, to je vedro!',
+      ok: () => { const m = monthNow(); return m >= 4 && m <= 8; },
+      react: { 5: { mood: 'joy', text: 'Příjemně teploučko!' }, 6: { mood: 'calm', text: 'Horko? Nevadí mi.' } },
+      back(t) {
+        disc(52, 9, 5, C.hi); ring(52, 9, 5.5, C.ink);
+        for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + t * 0.03; ln(52 + Math.cos(a) * 8, 9 + Math.sin(a) * 8, 52 + Math.cos(a) * 11, 9 + Math.sin(a) * 11, C.ink); }
+      },
+      front(t) {
+        for (let x = 2; x < W; x += 3) fillR(x, GROUND - 3 + Math.round(Math.sin(t * 0.3 + x * 0.5) * 1.2), 1, 1, C.mid);
+        for (let i = 0; i < 2; i++) { const p = ((t + i * 17) % 34) / 34; fillR(head.x + (i ? 5 : -4), head.y + 3 + p * 9, 1, 2, C.ink); }
+      } },
+    // visitors
+    { id: 'butterfly', dur: 320, mood: 'calm', text: 'Motýlek! Hele!', lines: [[190, 'Pssst... sedl mi na hlavu!']],
+      tick(t) { if (t % 8 === 0) ch.face = bflyPos(t).x > head.x ? 1 : -1; },
+      front(t) { const b = bflyPos(t); spr(PROP.bfly[(t >> (b.landed ? 3 : 2)) & 1], b.x - 2, b.y - 1); } },
+    { id: 'mouse', dur: 230, mood: 'calm', text: 'Hej! To je moje zrnko!',
+      start(E) { E.gx = Math.max(30, Math.min(54, ch.x + size().w + 8)); },
+      pose: (t) => ({ dx: 0, dy: (t >= 10 && t < 16) ? -3 : 0 }),
+      mid(t, E) {
+        const gx = E.gx;
+        const mx = t <= 60 ? lerp(-12, gx, t / 60) : t <= 80 ? gx : gx + (t - 80) * 1.2;
+        if (t < 80) spr(PROP.grain, gx + 8, GROUND - 2);
+        spr(PROP.mouse[(t >> 1) & 1], mx, GROUND - 5);
+        if (t >= 80 && t < 120) fillR(mx + 12, GROUND - 2, 2, 1, C.ink);
+      },
+      front(t) { if (t >= 10 && t < 50) exclaim(); } },
+    { id: 'fox', dur: 220, mood: 'scared', text: 'Liška! Pozor!', lines: [[135, 'Uf, liška je pryč.']],
+      react: { 5: { mood: 'joy', text: 'Grr! Jen se přibliž!' } },
+      pose(t, E) { return (t >= 10 && t < 130) ? poseFor(E.mood, t) : NOP; },
+      mid(t) { if (t >= 20 && t < 125) spr(PROP.fox[(t >> 1) & 1], lerp(-22, 66, (t - 20) / 105), GROUND - 9); },
+      front(t) { if (t >= 10 && t < 130) exclaim(); } },
+    { id: 'friend', dur: 320, mood: 'dance', text: 'Kamarád na návštěvě!', lines: [[60, 'Tanečky! Poi poi poi!']],
+      start(E) { E.fx = Math.min(52, ch.x + size().w + 2); },
+      pose(t) { return (t >= 50 && t < 260) ? poseFor('dance', t) : NOP; },
+      tick(t) {
+        ch.face = 1;
+        if (t >= 50 && t < 260 && t % 24 === 0) { parts.push({ type: 'note', x: head.x + 2, y: head.y - 4, t: 0, vx: 0.15, life: 28 }); beep(523 + (t % 3) * 130, 0.06); }
+      },
+      mid(t, E) {
+        const fx = t < 50 ? lerp(68, E.fx, t / 50) : t < 260 ? E.fx : lerp(E.fx, 68, (t - 260) / 60);
+        const hop = (t >= 50 && t < 260) ? -(((t >> 3) + 1) % 2) * 2 : 0;
+        spr(FORMS[0].rows, fx, GROUND - 11 + hop, true);
+      } },
+    // costumes: the hat stays on the pet afterwards
+    { id: 'pirate', dur: 300, mood: 'calm', text: 'Co je tohle? Pirátská truhla!', lines: [[100, 'Argh! Mám pirátský klobouk!']],
+      ok: () => S.hat !== 'pirate',
+      start(E) { E.cx = Math.min(52, ch.x + size().w + 4); },
+      pose: (t) => (t >= 100 && t < 170) ? poseFor('joy', t) : NOP,
+      tick(t) { if (t === 100) hatLand('pirate'); },
+      mid(t, E) {
+        const rise = t < 40 ? t / 40 : t > 200 ? Math.max(0, 1 - (t - 200) / 40) : 1;
+        if (rise <= 0) return;
+        const shake = (t >= 40 && t < 100) ? ((t >> 1) % 2) : 0;
+        clipped(() => spr(PROP.chest, E.cx + shake, GROUND - 6 + Math.round((1 - rise) * 8)));
+        if (t >= 40 && t < 100 && t % 6 < 3) spr(STAR, E.cx + 2, GROUND - 13 - (t % 6));
+      } },
+    { id: 'wizard', dur: 220, mood: 'calm', text: 'Něco se třpytí...', lines: [[100, 'Abrakadabra! Jsem čaroděj!']],
+      ok: () => S.hat !== 'wizard',
+      pose: (t) => (t >= 100 && t < 160) ? poseFor('joy', t) : NOP,
+      tick(t) { if (t === 90) hatLand('wizard'); },
+      front(t) {
+        if (t < 90) for (let k = 0; k < 4; k++) { const a = t * 0.12 + k * Math.PI / 2; if ((t + k * 3) % 8 < 6) spr(STAR, head.x - 2 + Math.cos(a) * 9, head.y - 6 + Math.sin(a) * 5); }
+        hatFall('wizard', t, 30, 90);
+      } },
+    { id: 'chef', dur: 200, mood: 'calm', text: 'Co to padá z nebe?', lines: [[80, 'Dnes vařím já!']],
+      ok: () => S.hat !== 'chef',
+      pose: (t) => (t >= 80 && t < 130) ? poseFor('joy', t) : NOP,
+      tick(t) { if (t === 70) hatLand('chef'); },
+      front: (t) => hatFall('chef', t, 20, 70) },
+    { id: 'season', dur: 220, mood: 'calm', text: 'Něco padá z nebe...',
+      ok: () => { const h = seasonHat(Date.now()); return !!h && S.hat !== h; },
+      start(E) { E.hat = seasonHat(Date.now()) || 'party'; },
+      pose: (t) => (t >= 80 && t < 130) ? poseFor('joy', t) : NOP,
+      tick(t, E) { if (t === 70) hatLand(E.hat); if (t === 80) say(SEASON_TEXT[E.hat], 4500); },
+      front: (t, E) => hatFall(E.hat, t, 20, 70) },
+    // finds
+    { id: 'grain', dur: 200, mood: 'calm', text: 'Zlaté zrnko! Mňam!',
+      start(E) { E.gx = Math.min(58, ch.x + size().w + 6); },
+      pose: (t) => (t >= 70 && t < 140) ? poseFor('joy', t) : NOP,
+      tick(t) { if (t === 70) { starsAt(head.x, head.y, 2); tune([[880], [1175], [1568, 0.15]]); } },
+      front(t, E) {
+        if (t >= 70) return;
+        let gx = E.gx, gy = GROUND - 2;
+        if (t >= 30) { const p = (t - 30) / 40; gx = lerp(E.gx, head.x + 3, p); gy = lerp(GROUND - 2, head.y, p) - Math.sin(p * Math.PI) * 8; }
+        spr(PROP.grain, gx, gy);
+        if (t % 6 < 3) spr(STAR, gx - 1, gy - 5);
+      } },
+    { id: 'treasure', dur: 300, mood: 'dig', text: 'Hrabu hrabu...', lines: [[115, 'Hele, drahokam!'], [240, 'Schovám ho zpátky.']],
+      pose(t, E) { return t < 110 ? poseFor('dig', t) : (t >= 120 && t < 170 ? poseFor('joy', t) : NOP); },
+      front(t) {
+        const s = size();
+        const dxp = ch.face === 1 ? ch.x + s.w + 2 : ch.x - 3;
+        if (t < 110 && t % 6 < 3) for (let k = 0; k < 3; k++) fillR(dxp + (k - 1) * ch.face * 2, GROUND - 2 - (t % 6) * 2 - k, 1, 1, C.ink);
+        if (t >= 110 && t < 250) {
+          const p = t < 140 ? (t - 110) / 30 : t > 225 ? Math.max(0, 1 - (t - 225) / 25) : 1;
+          spr(PROP.gem, dxp - 2, GROUND - 4 - p * 8 + Math.sin(t * 0.2));
+          if (p >= 1 && t % 8 < 4) spr(STAR, dxp - 2, GROUND - 17);
+        }
+      } },
+    // moods
+    { id: 'hiccup', dur: 220, mood: 'calm', text: 'Hic! Hic!', lines: [[160, 'Už je to pryč.']],
+      pose: (t) => ({ dx: 0, dy: (t < 150 && t % 44 >= 10 && t % 44 < 12) ? -2 : 0 }),
+      tick(t) {
+        if (t < 150 && t % 44 === 10) {
+          beep(620, 0.04);
+          for (let k = 0; k < 3; k++) parts.push({ type: 'bubble', x: head.x + (ch.face === 1 ? 4 : -6) + k, y: head.y + 2 - k * 2, t: 0, vx: ch.face * 0.25, vy: 0.4 + k * 0.1, life: 26 });
+        }
+      } },
+    { id: 'dance', dur: 240, mood: 'dance', text: 'Tanečky! Poi poi poi!',
+      tick(t) {
+        if (t % 16 === 0) ch.face = -ch.face;
+        if (t % 24 === 4) { parts.push({ type: 'note', x: head.x + 2, y: head.y - 5, t: 0, vx: 0.2, life: 28 }); beep([523, 659, 784][((t / 24) | 0) % 3], 0.06); }
+      } },
+    // night scenes, only while the pet sleeps
+    { id: 'dream', night: true, dur: 320, mood: 'calm', text: 'Zzz... Zdá se jí sen.',
+      front(t) {
+        const bx = Math.max(14, Math.min(50, head.x + 8)), by = Math.max(9, head.y - 12);
+        disc(lerp(bx, head.x, 0.35), lerp(by, head.y, 0.45), 1, C.ink);
+        disc(lerp(bx, head.x, 0.65), lerp(by, head.y, 0.75), 1, C.ink);
+        ell(bx, by, 9, 6, C.ink); ell(bx, by, 8, 5, C.hi);
+        const k = ((t / 80) | 0) % 4;
+        if (k === 0) spr(PROP.grain, bx - 2, by - 1);
+        else if (k === 1) spr(BALL, bx - 2, by - 2);
+        else if (k === 2) spr(HEART, bx - 2, by - 2);
+        else spr(STAR, bx - 2, by - 2);
+      } },
+    { id: 'fullmoon', night: true, dur: 400, mood: 'calm', text: 'Úplněk! Měsíc svítí jako lampa.', lines: [[200, 'Ještě nikdy nebyl tak velký.']],
+      ok: () => moonFull(Date.now()),
+      back(t) {
+        const my = t < 120 ? lerp(58, 17, t / 120) : t > 300 ? lerp(17, 58, (t - 300) / 100) : 17;
+        clipped(() => {
+          ring(32, my, 12 + ((t >> 3) % 3), C.mid);
+          disc(32, my, 9, C.mid); disc(32, my, 8, C.hi); ring(32, my, 8.5, C.ink);
+          [[-3, -2], [2, 1], [-1, 3], [3, -3], [-4, 2]].forEach(([dx, dy]) => fillR(32 + dx, my + dy, 1, 1, C.mid));
+        });
+      } }
+  ];
+
+  function pickEvent() {
+    const pool = EVENTS.filter((e) => !!e.night === asleep && (!e.ok || e.ok()));
+    if (!pool.length) return null;
+    const cand = pool.filter((e) => e.id !== S.ev.last);
+    const list = cand.length ? cand : pool;
+    const wt = (e) => (e.id === 'fullmoon' ? 4 : /^(pirate|wizard|chef|season)$/.test(e.id) ? 0.6 : 1);
+    let r = Math.random() * list.reduce((a, e) => a + wt(e), 0);
+    for (const e of list) { r -= wt(e); if (r <= 0) return e; }
+    return list[list.length - 1];
+  }
+  function startEvent(def, debug) {
+    const r = (def.react && def.react[S.form]) || {};
+    EV = { def, t: 0, debug: !!debug, mood: r.mood || def.mood || 'calm' };
+    if (def.start) def.start(EV);
+    const txt = r.text || def.text;
+    if (txt) say(txt, 4500);
+    ch.tx = ch.x;
+  }
+  function endEvent() {
+    const E = EV;
+    EV = null;
+    if (E.def.end) E.def.end(E);
+    if (!E.debug) { S.ev.n++; S.ev.wait = 1200 + Math.random() * 3600; S.ev.last = E.def.id; }
+    save();
+  }
+  // Counts only time the game is open and visible, so scenes never "happen while you are away".
+  function scheduleEvents(dt) {
+    if (S.stage !== 'live' || EV || anim || document.hidden || dt > 2) return;
+    if (S.ev.day !== dayKey(Date.now())) S.ev = newDayEv(S.ev);
+    if (S.ev.n >= S.ev.max) return;
+    S.ev.wait -= dt;
+    if (S.ev.wait > 0) return;
+    const def = pickEvent();
+    if (def) startEvent(def, false); else S.ev.wait = 600;
+  }
+
+  /* ---------- HUD ---------- */
+  const SEGS = 5;
+  const meters = [['#m-hunger', 'hunger'], ['#m-fun', 'fun'], ['#m-health', 'health']].map(([sel, key]) => {
+    const el = $(sel), box = el.querySelector('.segs');
+    for (let i = 0; i < SEGS; i++) box.appendChild(document.createElement('i'));
+    return { el, key, segs: [...box.children], last: -1 };
+  });
+  const stageEl = $('#stage'), lvEl = $('#lv'), evoEl = $('#evo'), againEl = $('#again');
+  const btns = [$('#b-feed'), $('#b-play'), $('#b-clean')];
+  const shown = { stage: '', lv: '', evo: '', say: '', gone: null };
+
+  function span(sec) {
+    const m = Math.max(1, Math.ceil(sec / 60));
+    if (m < 60) return m + ' MIN';
+    const h = Math.floor(m / 60);
+    if (h < 48) return h + 'H ' + (m % 60) + 'M';
+    return Math.floor(h / 24) + 'D ' + (h % 24) + 'H';
+  }
+  function infoTexts() {
+    if (S.stage === 'egg') return ['VEJCE', 'LV 0/' + FORMS.length, 'LÍHNE SE...'];
+    if (S.stage === 'gone') return ['ODEŠLA', 'LV --', '--'];
+    let evo;
+    if (asleep) evo = 'SPÍ DO 6:00';
+    else if (S.form >= LAST_FORM) evo = 'NEJVYŠŠÍ FORMA';
+    else evo = 'VÝVOJ ZA ' + span(THRESH[S.form] - S.age);
+    return [FORMS[S.form].name.toUpperCase(), 'LV ' + (S.form + 1) + '/' + FORMS.length, evo];
+  }
+  function setText(el, key, val) { if (shown[key] !== val) { el.textContent = val; shown[key] = val; } }
+
+  function updateHud() {
+    meters.forEach((m) => {
+      const v = S.stage === 'egg' ? 0 : S[m.key];
+      const n = Math.ceil(v / (100 / SEGS) - 0.001);
+      if (n !== m.last) { m.segs.forEach((s, i) => s.classList.toggle('on', i < n)); m.last = n; }
+      m.el.classList.toggle('low', alive() && !asleep && v < 25);
+    });
+    const t = infoTexts();
+    setText(stageEl, 'stage', t[0]); setText(lvEl, 'lv', t[1]); setText(evoEl, 'evo', t[2]);
+    const line = override && override.until > Date.now() ? override.text : baseLine();
+    setText(sayEl, 'say', line);
+    const gone = S.stage === 'gone';
+    if (gone !== shown.gone) {
+      againEl.hidden = !gone;
+      btns.forEach((b) => { b.disabled = gone; });
+      shown.gone = gone;
+    }
+  }
+
+  /* ---------- main loop ---------- */
+  function frame() {
+    frameN++;
+    const now = Date.now();
+    if (now < S.last) S.last = now;       // the clock was set back
+    const dt = (now - S.last) / 1000;
+    if (dt > 0) {
+      const away = dt > 8;
+      simulate(S.last, now, away);
+      S.last = now;
+      if (away && dt > 90) say('Vítej zpět! Chyběl jsi jí.', 4500);
+    }
+
+    const night = isNight(now);
+    if (night !== lastNight) {
+      lastNight = night;
+      if (alive() && dt <= 8) {
+        if (night) { say('Dobrou noc, PoiPoi! Zzz...', 5000); tune([[659], [523], [392, 0.2]]); }
+        else { say('Dobré ráno! PoiPoi se probudila.', 5000); tune([[392], [523], [659], [784, 0.2]]); burst(2, 'star'); }
+      }
+    }
+    asleep = alive() && (night || !!(EV && EV.debug && EV.def.night));
+
+    if (evt.hatched) {
+      evt.hatched = false;
+      startAnim('flash', 14); burst(2, 'star');
+      say('Vylíhlo se kuřátko! Poi poi!', 4500);
+      tune([[523], [659], [784], [1047, 0.2]]);
+      ch.x = ch.tx = 22;
+    }
+    if (evt.evolved) {
+      evt.evolved = false;
+      startAnim('flash', 22); burst(3, 'star');
+      say('Vývoj! Nová podoba: ' + FORMS[S.form].name, 5000);
+      tune([[523], [659], [784], [1047], [1319], [1568], [2093, 0.25]].slice(0, 3 + Math.min(S.form, 4)));
+    }
+    if (evt.poop) {
+      evt.poop = false;
+      if (!anim && !asleep) say('Plop! Něco se stalo.', 2500);
+      if (!asleep) beep(120, 0.1, 0, 'square', 0.03);
+    }
+    if (evt.died) {
+      evt.died = false; anim = null;
+      tune([[392, 0.16], [330, 0.16], [262, 0.3]]);
+      save();
+    }
+
+    if (EV) {
+      EV.t++;
+      const d = EV.def;
+      if (d.tick) d.tick(EV.t, EV);
+      if (d.lines) d.lines.forEach((l) => { if (l[0] === EV.t) say(l[1], 4500); });
+      if (EV.t >= d.dur || !alive() || (!EV.debug && !!d.night !== asleep)) endEvent();
+    } else {
+      scheduleEvents(dt);
+    }
+
+    if (anim) {
+      anim.t++;
+      onAnimTick(anim);
+      if (anim.t >= anim.dur) { const done = anim; anim = null; onAnimEnd(done); }
+    } else if (alive() && !asleep && !EV) {
+      const s = size();
+      const minX = 12, maxX = Math.max(minX, 50 - s.w);
+      ch.tx = Math.max(minX, Math.min(maxX, ch.tx));
+      if (ch.x !== ch.tx) {
+        if (frameN % 2 === 0) { const dir = Math.sign(ch.tx - ch.x); ch.face = dir; ch.x += dir; }
+      } else if (Math.random() < 0.04) {
+        ch.tx = Math.round(minX + Math.random() * (maxX - minX));
+      } else if (Math.random() < 0.012) {
+        startAnim('peck', 6);
+      }
+    }
+    if (alive()) {
+      const s = size();
+      ch.x = Math.max(12, Math.min(Math.max(12, 50 - s.w), ch.x));
+    }
+
+    draw();
+    updateHud();
+  }
+
+  /* ---------- input ---------- */
+  $('#b-feed').addEventListener('click', feed);
+  $('#b-play').addEventListener('click', play);
+  $('#b-clean').addEventListener('click', clean);
+  cv.addEventListener('pointerdown', pet);
+  cv.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pet(); } });
+  againEl.addEventListener('click', () => {
+    S = fresh(); anim = null; EV = null; override = null; parts.length = 0;
+    ch.x = ch.tx = 22; ch.face = 1;
+    save();
+    say('Nové vejce! Klepni na něj.', 3500);
+  });
+  const sndEl = $('#snd');
+  function paintSound() {
+    sndEl.textContent = S.sound ? 'ZVUK ZAP' : 'ZVUK VYP';
+    sndEl.setAttribute('aria-pressed', S.sound ? 'true' : 'false');
+  }
+  sndEl.addEventListener('click', () => { S.sound = !S.sound; paintSound(); if (S.sound) beep(660, 0.06); save(); });
+  paintSound();
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  window.addEventListener('pagehide', save);
+  // Testing helpers: add ?event=rain (any scene id) or ?hat=wizard / ?hat=none to the address.
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('hat') === 'none') S.hat = null;
+  else if (PROP.hats[qs.get('hat')]) S.hat = qs.get('hat');
+  const dbgEv = qs.get('event');
+  if (dbgEv) setTimeout(() => { const d = EVENTS.find((e) => e.id === dbgEv); if (d && alive() && !EV) startEvent(d, true); }, 1200);
+
+  setInterval(save, 5000);
+  setInterval(frame, 125);
+  frame();
+})();
+</script>
+</body>
+</html>

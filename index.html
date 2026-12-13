@@ -640,17 +640,97 @@
   /* ---------- speech line ---------- */
   const sayEl = $('#say');
   let override = null;
-  const IDLE = ['Poi poi!', 'Bok bok.', 'Cip cip!', 'Je mi fajn.', 'Poi?'];
+  // What each form says. idle = chatter, hungry / poop / bored / sick = needs, pet / feed / play = reactions.
+  const LINES = [
+    { // Kuře
+      idle: ['Pí pí pí!', 'Pípám, tedy jsem.', 'Ten svět je ale velký!', 'Mám nožičky! Dvě!', 'Žlutá je nejlepší barva.',
+             'Kde je maminka? Aha, to jsi ty.', 'Jsem malé, ale statečné.', 'Pípííí! Zkouším hlasivky.', 'Chci být velké!', 'Pí? Pí pí. Pí!'],
+      hungry: ['Pí! Mám hlaaad!', 'Bříško bublá. Pí pí.'],
+      poop: ['Pí! Je tu hromádka!', 'Něco tu smrdí. Pí.'],
+      bored: ['Pí... nudím se.', 'Pojď si se mnou hrát, pí!'],
+      sick: ['Pí... není mi dobře.'],
+      pet: ['Pí pí! Hihi!', 'To lechtá!', 'Ještě! Pí!'],
+      feed: ['Mňam! Pí pí!', 'Zrníčko! Moje!'],
+      play: ['Pí! Hop hop!', 'Juchú! Pí pí pí!'] },
+    { // Slepice
+      idle: ['Kokodák!', 'Dneska snesu něco velkého.', 'Slyšel jsi drby z kurníku?', 'Zobu, tedy jsem.', 'Hrabu, hrabu, nic.',
+             'Ráda se vyhřívám na slunci.', 'Vejce jsou moje umění.', 'Ta sousedka z kurníku, to je ale vydra.', 'Kdo je tu paní domu? Já.', 'Kok kok kodák.'],
+      hungry: ['Kokodák! Mám hlad!', 'Prázdná mísa? To snad ne!'],
+      poop: ['Kdo to tu nechal? Já ne.', 'Tohle tu nechci. Kok.'],
+      bored: ['Nuda, kok kok.', 'Aspoň zahrabat něco!'],
+      sick: ['Kok... mám nějakou rýmu.'],
+      pet: ['Kokodák! To je milé.', 'Hezky hladíš, kok.', 'Škrábej tady, prosím.'],
+      feed: ['Kok kok, to je dobrota!', 'Zrní jako od maminky.'],
+      play: ['Kokodák! Běžím!', 'Pozor, slepice v akci!'] },
+    { // Kokrhel
+      idle: ['Kikiriký! Kdo je tu pán?', 'Zítra vstanu před sluncem.', 'Můj hřebínek je žhavý!', 'Vzbudím celou vesnici!',
+             'Kdo má nejhezčí ocas? Já!', 'Kokrhám, tedy vládnu.', 'Slepice mě obdivují.', 'Kikiriký! Zkouška mikrofonu.', 'Jsem budík s peřím.', 'Tohle je moje území!'],
+      hungry: ['Kikiriký! Pán má hlad!', 'Pánovi se sluší nakrmit.'],
+      poop: ['Pán nemůže stát v hromádce!', 'Fuj! Takhle se vládnout nedá.'],
+      bored: ['Pán se nudí. Zahraj mi.', 'Kdo mě pobaví?'],
+      sick: ['Kik... i pánovi je zle.'],
+      pet: ['Kikiriký! Smíš.', 'Ocas ale nech být.', 'Dobře, můžeš mě obdivovat.'],
+      feed: ['Pán je spokojen!', 'Kikiriký! Dobré zrní!'],
+      play: ['Kikiriký! Do boje!', 'Podívej, jak skáču!'] },
+    { // Bouřkokur
+      idle: ['Bzzzt! Nabíjím se.', 'Mám z toho zježené peří.', 'Pozor, statická elektřina!', 'Hrom do kurníku!',
+             'Blesk dvakrát nebije. Já ano.', 'Nesahej na mě, bzučím.', 'Dneska bude mračno.', 'Cítím bouřku. Nebo hlad.', 'Moje peří svítí ve tmě.', 'Kokodáááák... bum!'],
+      hungry: ['Bzzzt! Docházejí baterie!', 'Nakrm mě, nebo bouchnu!'],
+      poop: ['Bzzt! Zkrat v kurníku!', 'Hromada! Uklidit, blesku!'],
+      bored: ['Bzzzt... nudím se.', 'Potřebuju výboj zábavy!'],
+      sick: ['Bzzt... mám zkrat.'],
+      pet: ['Au! Jiskra! Hihi.', 'Bzzzt! To šimrá!', 'Pozor, ucukne tě to!'],
+      feed: ['Bzzt! Plná baterie!', 'Mňam! Dobíjím se!'],
+      play: ['Bzzzt! Do toho!', 'Hrom a blesk, hurá!'] },
+    { // Fénikuř
+      idle: ['Z popela už jsem vstal. Dvakrát.', 'Hoří mi ocas? Jen trochu.', 'Oheň je můj kamarád.',
+             'Znovuzrození je jen začátek.', 'Jsem prskavka s peřím.', 'Žhavě, ale nehořím.', 'Nehladit! Jsem hořlavý.',
+             'Vždycky se vrátím. Přes oběd.', 'Mám plamenný účes!', 'Po mně zůstane jen popel. A vejce.'],
+      hungry: ['Oheň potřebuje palivo!', 'Dohořívám hlady...'],
+      poop: ['Popel? Ne, to je jiná věc.', 'Tohle ani oheň nespálí.'],
+      bored: ['Nuda mě spaluje.', 'Rozzař mi den!'],
+      sick: ['Plamínek mi slábne...'],
+      pet: ['Pozor, hřeju!', 'To je příjemný žár.', 'Neboj, nespálím tě. Asi.'],
+      feed: ['Palivo! Mňam!', 'Žhavé zrní, jak mám rád.'],
+      play: ['Letím jako raketa!', 'Plameny nahoru!'] },
+    { // Drakokur
+      idle: ['Grrr! Kok!', 'Chrlím oheň. Nebo aspoň vajíčka.', 'Hlídám poklad. Je to zrní.', 'Jsem drak! Trochu kuřecí.',
+             'Spálím ti kurník. Žertuju.', 'Můj ocas má ostny. Pozor.', 'Princezna? Radši pytel zrní.', 'Zhluboka se nadechnu... a nic.',
+             'Draci se nebojí. Jen lišek.', 'Grrr-kok-kok!'],
+      hungry: ['Grrr! Drak má hlad!', 'Přines zrní, nebo to schlamstnu všechno!'],
+      poop: ['Grrr! To je moje území!', 'Uklidit! Jinak spálím!'],
+      bored: ['Drak se nudí. To není dobré.', 'Grrr... pojď si hrát.'],
+      sick: ['Grr... i draci chřadnou.'],
+      pet: ['Grrr... dobře, tady ano.', 'Za ušima. Ne, tam ne!', 'Nikomu to neříkej.'],
+      feed: ['Grrr! Mňam!', 'Drak je spokojen.'],
+      play: ['Grrr! Útok!', 'Plameny! No, jiskry.'] },
+    { // Kosmokur
+      idle: ['Ve vesmíru nikdo neslyší kokodákat.', 'Hvězdy jsou jen větší zrní.', 'Černá díra? Zkus mě nasytit.',
+             'Existuju ve čtyřech rozměrech.', 'Orbituju kolem kurníku.', 'Mám svatozář. Nebo satelit.',
+             'Komety jsou jen ocasy se štěstím.', 'Kokodák. Big bang.', 'Dívám se do nekonečna. Je prázdné.',
+             'Gravitace je jen nápad.'],
+      hungry: ['I hvězdy hladoví.', 'Černá díra v žaludku!'],
+      poop: ['Kosmický odpad! Uklidit!', 'Vesmír je čistší než tohle.'],
+      bored: ['Nekonečno je nudné.', 'Přines mi nějakou galaxii.'],
+      sick: ['Jsem trochu mimo oběžnou dráhu.'],
+      pet: ['Hladíš mě napříč časem.', 'Cítím vesmír. Díky.', 'Příjemné, pozemšťane.'],
+      feed: ['Zrní z hvězdného prachu!', 'Doplňuju kosmickou energii.'],
+      play: ['Ve stavu beztíže!', 'Letíme na oběžnou dráhu!'] }
+  ];
+  const pickLine = (arr, salt) => arr[Math.floor(rnd(Math.floor(Date.now() / 9000) + salt) * arr.length)];
+  const randLine = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const lines = () => LINES[S.form];
   function say(text, ms) { override = { text, until: Date.now() + (ms || 2600) }; }
   function baseLine() {
     if (S.stage === 'gone') return 'PoiPoi odešla hledat lepší farmu.';
     if (S.stage === 'egg') return 'Vejce se hýbe. Klepni na něj!';
     if (asleep) return 'Zzz... PoiPoi spí. Vstává v 6:00.';
-    if (S.health < 35) return 'Není mi dobře...';
-    if (S.hunger < 20) return 'Mám hlad! Cip cip!';
-    if (S.poops.length >= 2) return 'Fuj! Ukliď to, prosím.';
-    if (S.fun < 20) return 'Nudím se...';
-    return IDLE[Math.floor(Date.now() / 9000) % IDLE.length];
+    const L = lines();
+    if (S.health < 35) return pickLine(L.sick, 1);
+    if (S.hunger < 20) return pickLine(L.hungry, 2);
+    if (S.poops.length >= 2) return pickLine(L.poop, 3);
+    if (S.fun < 20) return pickLine(L.bored, 4);
+    return pickLine(L.idle, 5);
   }
 
   /* ---------- animation ---------- */
@@ -724,14 +804,14 @@
     const s = size();
     const gx = ch.face === 1 ? ch.x + s.w + 2 : ch.x - 5;
     startAnim('eat', 24, { gx: Math.max(0, Math.min(W - 6, gx)) });
-    say('Mňam mňam!');
+    say(randLine(lines().feed));
     beep(440, 0.06);
   }
   function play() {
     if (!alive() || anim || sleeping()) return;
     if (S.hunger < 15) return refuse('Mám moc hlad na hraní.');
     startAnim('play', 28);
-    say('Juchů!');
+    say(randLine(lines().play));
   }
   function clean() {
     if (!alive() || anim) return;
@@ -752,7 +832,7 @@
     S.fun = Math.min(100, S.fun + 1.5);
     startAnim('pet', 8);
     burst(1);
-    say('Poi poi!', 1600);
+    say(randLine(lines().pet), 2200);
     tune([[784, 0.06], [988, 0.08]]);
   }
 

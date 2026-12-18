@@ -203,6 +203,28 @@
   }
   .btn[disabled] { opacity: 0.45; cursor: default; }
   .btn canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+  body { flex-direction: column; gap: 14px; }
+  .reset {
+    font: inherit; font-size: 6px; background: transparent; color: var(--bezel-ink);
+    border: 0; padding: 6px 8px; opacity: 0.45; cursor: pointer; letter-spacing: 1px;
+  }
+  .reset:hover, .reset:focus-visible { opacity: 0.8; }
+  .ask {
+    position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+    background: rgba(10, 14, 30, 0.72); padding: 16px;
+  }
+  .ask .box {
+    background: var(--shell); color: var(--label); border: 3px solid var(--lcd-ink);
+    padding: 16px; max-width: 300px; text-align: center;
+    font-size: 8px; line-height: 14px;
+  }
+  .ask .row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+  .ask button {
+    font: inherit; font-size: 8px; padding: 9px 10px; border: 2px solid var(--lcd-ink);
+    background: var(--lcd-hi); color: var(--lcd-ink); cursor: pointer;
+  }
+  .ask button.danger { background: var(--btn); color: var(--btn-ink); }
+  .ask button:focus-visible { outline: 3px solid var(--lcd-ink); outline-offset: 2px; }
   .btn:focus-visible, .snd:focus-visible, .again:focus-visible, #scr:focus-visible {
     outline: 3px solid var(--lcd-hi);
     outline-offset: 3px;
@@ -243,6 +265,13 @@
     <div class="bw"><button class="btn" id="b-clean" aria-label="Uklidit"><canvas class="ico" data-ico="clean" width="8" height="8"></canvas></button><span>ÚKLID</span></div>
   </div>
 </main>
+<button class="reset" id="reset">RESET</button>
+<div class="ask" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-t" hidden>
+  <div class="box">
+    <div id="ask-t">Opravdu chceš přijít o veškerý postup a začít s novým vejcem?</div>
+    <div class="row"><button id="ask-no">ZRUŠIT</button><button class="danger" id="ask-yes">SMAZAT VŠE</button></div>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -1591,12 +1620,19 @@
   $('#b-clean').addEventListener('click', clean);
   cv.addEventListener('pointerdown', pet);
   cv.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pet(); } });
-  againEl.addEventListener('click', () => {
+  function newEgg() {
     S = fresh(); anim = null; EV = null; override = null; parts.length = 0;
     ch.x = ch.tx = 22; ch.face = 1;
     save();
     say('Nové vejce! Klepni na něj.', 3500);
-  });
+  }
+  againEl.addEventListener('click', newEgg);
+  const askEl = $('#ask');
+  $('#reset').addEventListener('click', () => { askEl.hidden = false; $('#ask-no').focus(); });
+  $('#ask-no').addEventListener('click', () => { askEl.hidden = true; });
+  $('#ask-yes').addEventListener('click', () => { askEl.hidden = true; newEgg(); });
+  askEl.addEventListener('click', (e) => { if (e.target === askEl) askEl.hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') askEl.hidden = true; });
   const sndEl = $('#snd');
   function paintSound() {
     sndEl.textContent = S.sound ? 'ZVUK ZAP' : 'ZVUK VYP';
